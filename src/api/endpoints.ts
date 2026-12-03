@@ -255,6 +255,10 @@ export const EP = {
   paymentCancel: (id: number) => `/payments/${id}/cancel`,
   /** PATCH: el ticket pasa a factura con el siguiente número del negocio */
   paymentFacturar: (id: number) => `/payments/${id}/facturar`,
+  /** POST: manda una o varias facturas a la DIAN (un grupo por negocio) */
+  dianEnviar: "/payments/dian/enviar",
+  /** GET: grupos enviados a la DIAN con sus facturas */
+  dianEnvios: "/payments/dian/envios",
   /** POST: cobro de «Otro servicio» (concepto y precio a mano) */
   paymentOtro: "/payments/otro",
   /** Historial del pago (Stripe, Wise, reembolsos, disputas). */

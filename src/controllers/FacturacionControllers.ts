@@ -20,7 +20,7 @@ import {
   AppointmentsApi, CategoriasGastoApi, EmpresasApi, GastosApi,
   PaymentsApi, ProfesionalesApi, SedesApi, ServicesApi,
 } from "@/api/modules";
-import type { ApiGasto, ApiPaymentFiltered, ApiPaymentMethod, ApiPrice, ApiProfesional, ApiService } from "@/api/types";
+import type { ApiEnvioDian, ApiGasto, ApiPaymentFiltered, ApiPaymentMethod, ApiPrice, ApiProfesional, ApiService } from "@/api/types";
 import { ApiError, http } from "@/api/http";
 import { EP } from "@/api/endpoints";
 import { BookingController } from "./BookingController";
@@ -79,6 +79,8 @@ export interface Factura {
   profesional?: string;
   metodoPago?: string;
   items: FacturaItem[];
+  /** Grupo con el que se envió a la DIAN; null/undefined = sin enviar */
+  envioDianId?: number | null;
 }
 
 /** Categoría de gasto — base del sistema (esBase) o propia de la empresa */
@@ -179,6 +181,7 @@ function facturaDesdePago(p: ApiPaymentFiltered, language: string, moneda: strin
     estado: estadoDesdePago(p.status),
     sedeId: p.appointment?.sedeId != null ? String(p.appointment.sedeId) : undefined,
     metodoPago: metodoPagoDesdePago(p),
+    envioDianId: p.envioDianId ?? null,
     /* Si el backend devuelve adicionales (payment_items) se pintan como
        lineas propias; si no, se cae a la unica linea del servicio, que es lo
        que habia antes. El servicio va SIEMPRE primero: el total de la factura
@@ -334,6 +337,23 @@ export const FacturasController = {
       subtotal,
       total: f.total,
     });
+  },
+
+  /**
+   * Manda una o varias facturas a la DIAN — POST /payments/dian/enviar.
+   * Devuelve los grupos creados (uno por negocio).
+   */
+  async enviarDian(apiIds: number[]): Promise<ApiEnvioDian[]> {
+    return http.post<ApiEnvioDian[]>(EP.dianEnviar, { paymentIds: apiIds });
+  },
+
+  /** Grupos enviados a la DIAN, con sus facturas — GET /payments/dian/envios. */
+  async enviosDian(filtros: { empresaId?: string; sedeId?: string } = {}): Promise<ApiEnvioDian[]> {
+    const q = new URLSearchParams();
+    if (filtros.empresaId) q.set("empresaId", filtros.empresaId);
+    if (filtros.sedeId) q.set("sedeId", filtros.sedeId);
+    const qs = q.toString();
+    return http.get<ApiEnvioDian[]>(EP.dianEnvios + (qs ? `?${qs}` : ""));
   },
 
   /** Pasa un ticket a factura — PATCH /payments/:id/facturar. */

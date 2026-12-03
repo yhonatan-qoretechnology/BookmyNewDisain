@@ -8,7 +8,7 @@
    Acciones: Ver (popup) · Descargar PDF
 ============================================================ */
 import { useEffect, useMemo, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/constants";
 import { fmtFechaLarga } from "@/constants";
 import {
@@ -36,6 +36,7 @@ import { PersonRow } from "@/components/ui/People";
 import PlanProLock from "@/components/plan/PlanProLock";
 import FacturaViewModal from "@/components/facturacion/FacturaViewModal";
 import NuevaFacturaModal from "@/components/facturacion/NuevaFacturaModal";
+import EnvioDianModal from "@/components/facturacion/EnvioDianModal";
 import { descargarFacturaPdf } from "@/components/facturacion/facturaPdf";
 import styles from "@/components/facturacion/facturacion.module.css";
 
@@ -60,6 +61,10 @@ export default function FacturacionPage() {
   const [ver, setVer] = useState<Factura | null>(null);
   const [bajando, setBajando] = useState<string | null>(null);
   const [nuevaOpen, setNuevaOpen] = useState(false);
+  /* Envío a la DIAN (solo en Facturas): facturas marcadas y las que se están enviando */
+  const router = useRouter();
+  const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
+  const [enviando, setEnviando] = useState<Factura[] | null>(null);
 
   /* Opciones de los selectores de empresa/sede, según el rol de la sesión */
   const { data: empresasOpt } = useData(
@@ -138,6 +143,41 @@ export default function FacturacionPage() {
     porPagina: 15,
     resetKey: `${fQuery}|${fFecha}|${fEmpresaId}|${fSedeId}|${fTipo}`,
   });
+
+  /* Solo las facturas que aún no han ido a la DIAN se pueden marcar */
+  const enviables = useMemo(
+    () => listaTipo.filter((f) => f.tipo === "factura" && !f.envioDianId && typeof f.apiId === "number"),
+    [listaTipo],
+  );
+  /* Lo marcado que ya no está en la lista (filtro, recarga) deja de contar */
+  useEffect(() => {
+    setMarcadas((prev) => {
+      const validos = new Set(enviables.map((f) => f.apiId as number));
+      const siguen = [...prev].filter((id) => validos.has(id));
+      return siguen.length === prev.size ? prev : new Set(siguen);
+    });
+  }, [enviables]);
+  const visiblesEnviables = pagina.visibles.filter((f) => enviables.includes(f));
+  const todasMarcadas = visiblesEnviables.length > 0 && visiblesEnviables.every((f) => marcadas.has(f.apiId as number));
+  const alternar = (id: number) =>
+    setMarcadas((prev) => {
+      const sig = new Set(prev);
+      if (sig.has(id)) sig.delete(id); else sig.add(id);
+      return sig;
+    });
+  const alternarTodas = () =>
+    setMarcadas((prev) => {
+      const sig = new Set(prev);
+      for (const f of visiblesEnviables) {
+        if (todasMarcadas) sig.delete(f.apiId as number); else sig.add(f.apiId as number);
+      }
+      return sig;
+    });
+  const enviarMarcadas = () => {
+    const lista = enviables.filter((f) => marcadas.has(f.apiId as number));
+    if (!lista.length) { toast(t("dian.ningunaSeleccionada"), "error"); return; }
+    setEnviando(lista);
+  };
 
   const textosPdf = () => ({
     factura: t("facturacion.panelTitle"),
@@ -268,6 +308,12 @@ export default function FacturacionPage() {
             <FilterDate value={fFecha} onChange={setFFecha} label={t("common.date")} />
           </FilterGroup>
           <ToolbarActions>
+            {soloFacturas && (
+              <Button variant="ghost" onClick={enviarMarcadas} disabled={marcadas.size === 0}>
+                <Icon name="send" width={16} height={16} />
+                {marcadas.size ? t("dian.enviarN", { n: marcadas.size }) : t("dian.enviar")}
+              </Button>
+            )}
             <Button onClick={() => setNuevaOpen(true)}>{t("facturacion.nuevaFactura")}</Button>
           </ToolbarActions>
         </Toolbar>
@@ -283,6 +329,19 @@ export default function FacturacionPage() {
             paginacion={pagina}
             resetKey={`${fQuery}|${fFecha}|${fEmpresaId}|${fSedeId}|${fTipo}|${pagina.pagina}`}
             headers={[
+              ...(soloFacturas
+                ? [
+                    <input
+                      key="todas"
+                      type="checkbox"
+                      className={styles.dianCheck}
+                      checked={todasMarcadas}
+                      disabled={visiblesEnviables.length === 0}
+                      onChange={alternarTodas}
+                      aria-label={t("dian.seleccionarTodas")}
+                    />,
+                  ]
+                : []),
               t("facturacion.idFactura"),
               t("facturacion.tipo"),
               t("common.client"),
@@ -290,11 +349,24 @@ export default function FacturacionPage() {
               t("common.date"),
               t("gastos.total"),
               t("common.state"),
+              ...(soloFacturas ? [t("dian.columna")] : []),
               t("common.actions"),
             ]}
           >
             {pagina.visibles.map((f) => (
               <tr key={f.id}>
+                {soloFacturas && (
+                  <td>
+                    <input
+                      type="checkbox"
+                      className={styles.dianCheck}
+                      checked={typeof f.apiId === "number" && marcadas.has(f.apiId)}
+                      disabled={!enviables.includes(f)}
+                      onChange={() => typeof f.apiId === "number" && alternar(f.apiId)}
+                      aria-label={t("dian.seleccionar", { id: f.id })}
+                    />
+                  </td>
+                )}
                 <td><b>{f.id}</b></td>
                 <td>
                   <Badge kind={f.tipo === "factura" ? "activo" : "inactivo"}>
@@ -310,8 +382,24 @@ export default function FacturacionPage() {
                     {t(`factura.${f.estado}`)}
                   </Badge>
                 </td>
+                {soloFacturas && (
+                  <td>
+                    <span className={f.envioDianId ? styles.dianOk : styles.dianNo}>
+                      {f.envioDianId ? t("dian.enviada") : t("dian.sinEnviar")}
+                    </span>
+                  </td>
+                )}
                 <td>
                   <div className={styles.rowActions}>
+                    {soloFacturas && enviables.includes(f) && (
+                      <IconButton
+                        onClick={() => setEnviando([f])}
+                        title={t("dian.enviarUna")}
+                        aria-label={`${t("dian.enviarUna")} ${f.id}`}
+                      >
+                        <Icon name="send" />
+                      </IconButton>
+                    )}
                     <Button variant="ghost" size="sm" onClick={() => setVer(f)}>
                       {t("common.view")}
                     </Button>
@@ -333,6 +421,15 @@ export default function FacturacionPage() {
 
       {/* Popup: ver factura, imprimir y descargar PDF */}
       <FacturaViewModal factura={ver} onClose={() => setVer(null)} onActualizada={() => reload()} />
+
+      {/* Envío a la DIAN: escena animada y, al terminar, el grupo creado */}
+      <EnvioDianModal
+        facturas={enviando}
+        fmtMoneda={fmtMoneda}
+        onClose={() => setEnviando(null)}
+        onEnviado={() => { setMarcadas(new Set()); void reload(); }}
+        onVerElectronicas={() => { setEnviando(null); router.push(ROUTES.facturasElectronicas); }}
+      />
 
       {/* Alta manual: para lo que no nace de una reserva por el asistente */}
       <NuevaFacturaModal

@@ -18,6 +18,8 @@ export const ROUTES = {
   /** Solo las facturas (las que van a la DIAN) */
   facturasDian: "/facturacion/facturas",
   gastos: "/facturacion/gastos",
+  /** Grupos de facturas enviados a la DIAN */
+  facturasElectronicas: "/facturacion/electronicas",
   estadisticas: "/estadisticas",
   servicios: "/servicios",
   calendario: "/calendario",
@@ -89,6 +91,7 @@ const ADMIN_ITEMS_PRO: NavItem[] = [
       { id: "facturas", label: "Tickets", href: ROUTES.facturas, icon: "invoice" },
       { id: "facturasDian", label: "Facturas", href: ROUTES.facturasDian, icon: "fileText" },
       { id: "gastos", label: "Gastos", href: ROUTES.gastos, icon: "receipt" },
+      { id: "facturasElectronicas", label: "Facturas Electrónicas", href: ROUTES.facturasElectronicas, icon: "fileCheck" },
     ],
   },
   { id: "estadisticas", label: "Estadísticas", href: ROUTES.estadisticas, icon: "barChart" },
@@ -167,6 +170,7 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
         { id: "facturas", label: "Tickets", href: ROUTES.facturas, icon: "invoice" },
         { id: "facturasDian", label: "Facturas", href: ROUTES.facturasDian, icon: "fileText" },
         { id: "gastos", label: "Gastos", href: ROUTES.gastos, icon: "receipt" },
+        { id: "facturasElectronicas", label: "Facturas Electrónicas", href: ROUTES.facturasElectronicas, icon: "fileCheck" },
       ],
     },
     { id: "estadisticas", label: "Estadísticas", href: ROUTES.estadisticas, icon: "barChart" },

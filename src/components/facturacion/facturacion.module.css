@@ -423,3 +423,12 @@ select.input { appearance: none; cursor: pointer; padding-right: 34px; }
   font: inherit; font-size: 13.5px;
 }
 .envioError { font-size: 12.5px; font-weight: 700; color: var(--red); }
+
+/* ── Envío a la DIAN (lista de Facturas) ─────────────────── */
+.dianCheck { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; vertical-align: middle; }
+.dianCheck:disabled { cursor: not-allowed; opacity: .35; }
+.dianOk, .dianNo { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.dianOk { color: var(--accent); }
+.dianNo { color: var(--slate-500); }
+.dianOk::before, .dianNo::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.dianNo::before { opacity: .5; }

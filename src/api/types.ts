@@ -493,6 +493,8 @@ export interface ApiPaymentFiltered {
   tipoDocumento?: "TICKET" | "FACTURA";
   numeroFactura?: number | null;
   facturadaEn?: string | null;
+  /** Grupo con el que se envió a la DIAN (null = sin enviar) — migración 20261203120000 */
+  envioDianId?: number | null;
   appointment?: {
     id?: number;
     sedeId?: number;
@@ -1723,5 +1725,25 @@ export interface ApiMembresiasAdmin {
   pagos: {
     id: number; empresa: { id: number; nombre: string }; monto: number; ciclo: ApiCicloPro; sedesExtra: number;
     pagadoEn: string | null; periodoHasta: string | null; online: boolean; cubiertoPorReferidos: boolean;
+  }[];
+}
+
+/** Grupo de facturas enviado a la DIAN (GET /payments/dian/envios) */
+export interface ApiEnvioDian {
+  id: number;
+  codigo: string;
+  estado: "ENVIADO" | "PENDIENTE" | "RECHAZADO";
+  total: number;
+  createdAt: string;
+  empresaId: number;
+  empresaNombre: string | null;
+  empresaNit: string | null;
+  facturas: {
+    paymentId: number;
+    numeroFactura: number | null;
+    cliente: string | null;
+    valor: number;
+    fecha: string;
+    sedeId: number | null;
   }[];
 }

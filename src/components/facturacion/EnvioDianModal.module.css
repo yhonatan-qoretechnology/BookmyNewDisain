@@ -1,0 +1,88 @@
+/* ============================================================
+   EnvioDianModal — escena del envío (documento → arco → servidor)
+   Todo con tokens del panel: --accent sigue la marca/tema.
+============================================================ */
+.wrap { padding: 26px 26px 22px; text-align: center; }
+
+.scene { position: relative; margin: 0 auto; max-width: 360px; }
+.svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+/* Arco */
+.arcBase { fill: none; stroke: var(--border); stroke-width: 2; stroke-dasharray: 2 7; stroke-linecap: round; }
+.arcFlow { fill: none; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 46 260; animation: flow 1.65s cubic-bezier(.45, 0, .25, 1) infinite; }
+.sceneOk .arcFlow { stroke-dasharray: none; animation: none; transition: opacity .4s; }
+.sceneError .arcFlow { stroke: #e5484d; stroke-dasharray: 6 8; animation: none; opacity: .6; }
+
+/* Hojas viajeras */
+.packet { opacity: 0; }
+.packetDoc { fill: var(--surface); stroke: var(--accent); stroke-width: 1.6; filter: drop-shadow(0 4px 8px color-mix(in oklab, var(--accent) 35%, transparent)); }
+.packetLines { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-linecap: round; }
+
+/* Documento y servidor */
+.docCard { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; filter: drop-shadow(0 10px 18px rgba(27, 37, 89, .10)); }
+.docSheet { fill: color-mix(in oklab, var(--accent) 10%, var(--surface)); stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; }
+.docLines { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; opacity: .75; }
+.docGroup { transform-box: fill-box; transform-origin: 50% 100%; animation: lift 1.65s ease-in-out infinite; }
+.serverGroup { transform-box: fill-box; transform-origin: 50% 100%; }
+.sceneOk .docGroup, .sceneError .docGroup { animation: none; }
+.badgeCircle { fill: var(--accent); stroke: var(--surface); stroke-width: 2.5; }
+.badgeText { fill: #fff; font-size: 11px; font-weight: 800; font-family: inherit; }
+.rack { fill: color-mix(in oklab, var(--accent) 8%, var(--surface)); stroke: var(--border); stroke-width: 1.2; }
+.rackLine { stroke: var(--slate-500, #8392ab); stroke-width: 1.6; stroke-linecap: round; opacity: .5; }
+.led { fill: var(--accent); animation: led 1.1s ease-in-out infinite; }
+.led1 { animation-delay: .25s; }
+.led2 { animation-delay: .5s; }
+.sceneOk .led { animation: none; fill: var(--teal-500, #12b981); }
+.sceneError .led { animation: none; fill: #e5484d; }
+.pulse { fill: none; stroke: var(--accent); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: pulse 1.65s ease-out infinite; animation-delay: 1.2s; opacity: 0; }
+
+/* Resultado (check / X) encima del arco */
+.result {
+  position: absolute; left: 50%; top: 6%; width: 64px; height: 64px; margin-left: -32px;
+  display: grid; place-items: center; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  box-shadow: 0 14px 30px -12px color-mix(in oklab, var(--accent) 70%, transparent);
+}
+.resultError { background: #e5484d; box-shadow: 0 14px 30px -12px rgba(229, 72, 77, .6); }
+.result svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; position: relative; z-index: 1; }
+.drawCheck { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .5s cubic-bezier(.2, .8, .2, 1) .2s forwards; }
+.ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; animation: ring 1.6s ease-out .3s; }
+.ring2 { animation-delay: .6s; }
+.resultError .ring { border-color: #e5484d; }
+
+.labels { display: flex; justify-content: space-between; max-width: 360px; margin: 4px auto 0; padding: 0 22px; font-size: 12px; font-weight: 600; color: var(--slate-500); }
+
+/* Texto */
+.body { margin-top: 18px; }
+.title { margin: 0; font-size: 19px; font-weight: 800; color: var(--navy-900); }
+.sub { margin: 6px 0 0; font-size: 13.5px; color: var(--slate-500); line-height: 1.5; }
+.errorText { color: #c4314f; }
+.total { margin: 10px 0 0; font-size: 24px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.steps { list-style: none; margin: 18px auto 0; padding: 0; display: grid; gap: 9px; max-width: 290px; text-align: left; }
+.step, .stepNow, .stepDone { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--slate-500); transition: color .3s; }
+.stepNow { color: var(--navy-900); }
+.stepDone { color: var(--accent); }
+.stepDot { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--border); background: var(--surface); transition: background-color .3s, border-color .3s; }
+.stepNow .stepDot { border-color: var(--accent); }
+.stepDone .stepDot { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stepDot svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.spinner { width: 10px; height: 10px; border-radius: 50%; border: 2px solid color-mix(in oklab, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .7s linear infinite; }
+
+.bar { height: 5px; margin: 18px auto 0; max-width: 290px; border-radius: 99px; background: color-mix(in oklab, var(--accent) 12%, var(--surface)); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .7s cubic-bezier(.2, .8, .2, 1); }
+
+.actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+
+@keyframes flow { from { stroke-dashoffset: 306; } to { stroke-dashoffset: 0; } }
+@keyframes lift { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-4px); } }
+@keyframes led { 50% { opacity: .25; } }
+@keyframes pulse { 0% { opacity: .55; transform: scale(.55); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes ring { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .arcFlow, .docGroup, .led, .pulse, .ring, .spinner { animation: none !important; }
+  .drawCheck { animation-duration: .01ms !important; }
+}
