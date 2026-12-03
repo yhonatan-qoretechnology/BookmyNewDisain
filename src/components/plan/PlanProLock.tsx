@@ -22,6 +22,7 @@ const ICONO: Record<string, IconName> = {
   estadisticas: "barChart",
   stock: "box",
   comunicacion: "message",
+  nomina: "wallet",
 };
 
 /** Ventajas de Pro, en el orden en el que mejor se venden. */

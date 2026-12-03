@@ -30,6 +30,7 @@ const PAGE_KEY: Record<string, string> = {
   [ROUTES.gastos]: "gastos",
   [ROUTES.facturasDian]: "facturasDian",
   [ROUTES.facturasElectronicas]: "facturasElectronicas",
+  [ROUTES.nomina]: "nomina",
   [ROUTES.planPagar]: "planPagar",
   [ROUTES.membresias]: "membresias",
   [ROUTES.estadisticas]: "estadisticas",

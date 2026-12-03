@@ -259,6 +259,14 @@ export const EP = {
   dianEnviar: "/payments/dian/enviar",
   /** GET: grupos enviados a la DIAN con sus facturas */
   dianEnvios: "/payments/dian/envios",
+  /** Nómina: empleados + pago del mes, histórico, procesar, pagar, estado, configurar */
+  nomina: "/nomina",
+  nominaHistorico: "/nomina/historico",
+  nominaProcesar: "/nomina/procesar",
+  nominaPagar: "/nomina/pagar",
+  nominaEstado: (id: number) => `/nomina/${id}/estado`,
+  nominaPago: (id: number) => `/nomina/${id}`,
+  nominaEmpleado: (profesionalId: number) => `/nomina/empleado/${profesionalId}`,
   /** POST: cobro de «Otro servicio» (concepto y precio a mano) */
   paymentOtro: "/payments/otro",
   /** Historial del pago (Stripe, Wise, reembolsos, disputas). */

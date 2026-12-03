@@ -24,6 +24,8 @@ export const ROUTES = {
   servicios: "/servicios",
   calendario: "/calendario",
   personal: "/personal",
+  /** Nómina del equipo (Bookmy CRM Pro) */
+  nomina: "/personal/nomina",
   resenas: "/resenas",
   sedes: "/sedes",
   stock: "/stock",
@@ -79,9 +81,21 @@ const ADMIN_ITEMS_FREE: NavItem[] = [
   { id: "logout", label: "Cerrar sesión", href: ROUTES.login, icon: "logOut" },
 ];
 
+/** Personal con su submenú: la lista del equipo y la nómina (Pro). */
+const PERSONAL_CON_NOMINA: NavItem = {
+  id: "personal",
+  label: "Personal",
+  href: ROUTES.personal,
+  icon: "user",
+  children: [
+    { id: "personalLista", label: "Personal", href: ROUTES.personal, icon: "user" },
+    { id: "nomina", label: "Nómina", href: ROUTES.nomina, icon: "wallet" },
+  ],
+};
+
 /** Lo que añade Bookmy CRM Pro (contratado o durante la prueba). */
 const ADMIN_ITEMS_PRO: NavItem[] = [
-  ...ADMIN_ITEMS_FREE.slice(0, 7),
+  ...ADMIN_ITEMS_FREE.slice(0, 7).map((it) => (it.id === "personal" ? PERSONAL_CON_NOMINA : it)),
   {
     id: "facturacion",
     label: "Facturación",
@@ -120,6 +134,7 @@ export const RUTAS_DE_PAGO: readonly string[] = [
   ROUTES.facturacion,
   ROUTES.estadisticas,
   ROUTES.automatizaciones,
+  ROUTES.nomina,
 ];
 
 /** Nombre del módulo de pago al que pertenece una ruta, si es de pago. */
@@ -135,6 +150,7 @@ export function moduloDePago(pathname: string): string | null {
       [ROUTES.facturacion]: "facturacion",
       [ROUTES.estadisticas]: "estadisticas",
       [ROUTES.automatizaciones]: "campanas",
+      [ROUTES.nomina]: "nomina",
     }[ruta] ?? null
   );
 }
@@ -176,7 +192,7 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
     { id: "estadisticas", label: "Estadísticas", href: ROUTES.estadisticas, icon: "barChart" },
     { id: "servicios", label: "Servicios", href: ROUTES.servicios, icon: "scissors" },
     { id: "calendario", label: "Calendario", href: ROUTES.calendario, icon: "calendar" },
-    { id: "personal", label: "Personal", href: ROUTES.personal, icon: "user" },
+    PERSONAL_CON_NOMINA,
     { id: "resenas", label: "Reseñas", href: ROUTES.resenas, icon: "star" },
     { id: "sedes", label: "Sedes", href: ROUTES.sedes, icon: "mapPin" },
     { id: "stock", label: "Stock e insumos", href: ROUTES.stock, icon: "box" },

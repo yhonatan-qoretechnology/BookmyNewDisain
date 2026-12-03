@@ -1747,3 +1747,65 @@ export interface ApiEnvioDian {
     sedeId: number | null;
   }[];
 }
+
+/* ── Nómina (GET /nomina?periodo=AAAA-MM) ── */
+export interface ApiLineaNomina {
+  concepto: string;
+  tipo: "DEVENGO" | "DEDUCCION";
+  base?: number;
+  pct?: number;
+  valor: number;
+}
+
+export interface ApiNominaPago {
+  id: number;
+  periodo: string;
+  comprobante: string;
+  pais: string;
+  moneda: string;
+  salarioBase: number;
+  comisiones: number;
+  otrosDevengos: number;
+  devengado: number;
+  deducciones: number;
+  neto: number;
+  detalle: ApiLineaNomina[];
+  metodo: "TRANSFERENCIA" | "EFECTIVO";
+  estado: "PENDIENTE" | "PAGADO" | "FALLIDO";
+  fechaPago: string | null;
+  createdAt: string;
+}
+
+export interface ApiNominaEmpleado {
+  profesionalId: number;
+  nombre: string;
+  imagen: string | null;
+  activo: boolean;
+  sedeId: number;
+  sedeNombre: string | null;
+  empresaId: number | null;
+  empresaNombre: string | null;
+  pais: string;
+  moneda: string;
+  decimales: number;
+  departamento: string | null;
+  cargo: string | null;
+  salarioBase: number | null;
+  comisionPct: number;
+  metodoPagoNomina: "TRANSFERENCIA" | "EFECTIVO";
+  pagasAnuales: number;
+  retencionIrpf: number;
+  pago: ApiNominaPago | null;
+}
+
+export interface ApiNominaMes {
+  periodo: string;
+  empleados: ApiNominaEmpleado[];
+}
+
+export interface ApiNominaHistorico {
+  periodo: string;
+  total: number;
+  pagados: number;
+  empleados: number;
+}
