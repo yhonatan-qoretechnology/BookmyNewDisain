@@ -130,7 +130,7 @@
 .mail { border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
 .mailCab { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--slate-500); }
 .mailCab b { display: block; color: var(--navy-900); font-size: 13.5px; margin-top: 2px; }
-.mailCuerpo { padding: 14px 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 140px; }
+.mailCuerpo { padding: 14px 14px; font-size: 13px; line-height: 1.55; white-space: normal; overflow-wrap: anywhere; min-height: 140px; }
 
 .opciones { display: flex; flex-direction: column; gap: 10px; max-width: 520px; }
 .opcion { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
@@ -212,3 +212,20 @@
 .mailAdjuntos { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-top: 1px solid var(--border); font-size: 12px; color: var(--slate-500); }
 .mailAdjuntos span { display: inline-flex; align-items: center; gap: 6px; }
 .mailAdjuntos svg { width: 13px; height: 13px; }
+
+/* ── Vista previa del correo con formato e imágenes ── */
+.contadorMal { color: #d03a40; font-weight: 700; }
+.mailRemitente { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--navy-900); }
+.mailAvatar { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 800; font-size: 16px; }
+.mailAsunto { margin: 0 0 10px; font-size: 16px; font-weight: 800; line-height: 1.35; color: var(--navy-900); }
+.mailTexto { white-space: normal; }
+.mailTexto p { margin: 0 0 10px; }
+.mailTexto h2 { margin: 2px 0 10px; font-size: 15px; font-weight: 800; }
+.mailTexto ul, .mailTexto ol { margin: 0 0 10px; padding-left: 20px; }
+.mailTexto blockquote { margin: 0 0 10px; padding: 6px 10px; border-left: 3px solid var(--accent); background: color-mix(in oklab, var(--accent) 7%, transparent); }
+.mailTexto a { color: var(--accent); font-weight: 700; }
+.mailVacio { margin: 0; color: var(--slate-500); }
+.mailImagen { display: block; width: 100%; height: auto; margin: 4px 0 10px; border-radius: 10px; animation: mailImagenIn .4s cubic-bezier(.2, .8, .2, 1); }
+.mailBoton { display: inline-flex; margin-top: 4px; padding: 8px 14px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 700; }
+.waBurbuja :global(.wa-cita) { display: block; padding-left: 8px; border-left: 3px solid #25d366; color: #54656f; }
+@keyframes mailImagenIn { from { opacity: 0; transform: scale(.97); } }

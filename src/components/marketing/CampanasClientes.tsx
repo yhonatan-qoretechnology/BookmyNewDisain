@@ -25,6 +25,8 @@ import MenuAcciones from "@/components/ui/MenuAcciones";
 import { SkTable } from "@/components/ui/Skeleton";
 import { Field } from "@/components/ui/Modal";
 import { FiltroBuilder, resumenCriterios, useOpcionesEmpresa } from "./FiltrosClientes";
+import EditorMensaje, { type EditorMensajeHandle } from "./EditorMensaje";
+import { aHtml, aHtmlWhatsapp, aPlano } from "./formatoMensaje";
 import styles from "./marketing.module.css";
 
 const KIND: Record<ApiEstadoCampana, "pendiente" | "confirmada" | "activo" | "cancelado" | "inactivo"> = {
@@ -38,6 +40,8 @@ const KIND: Record<ApiEstadoCampana, "pendiente" | "confirmada" | "activo" | "ca
 type Chip = "todas" | "WHATSAPP" | "EMAIL" | "PROGRAMADA" | "ENVIADA";
 
 const VARIABLES = ["nombre", "negocio", "enlace_reserva"] as const;
+/** El mensaje se guarda con marcas (*negrita*…): el backend admite 2000 caracteres */
+const MAX_MENSAJE = 2000;
 /** Imágenes adjuntas a la campaña: 2 como máximo, de 100 KB cada una */
 const MAX_IMAGENES = 2;
 const MAX_IMAGEN_KB = 100;
@@ -182,7 +186,7 @@ export default function CampanasClientes({
                   </span>
                   <span className={styles.nombreTexto}>
                     <b>{c.nombre}</b>
-                    <span>{c.mensaje}</span>
+                    <span>{aPlano(c.mensaje)}</span>
                   </span>
                 </div>
               </td>
@@ -254,7 +258,8 @@ function AsistenteCampana({
   const [nombre, setNombre] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [creandoFiltro, setCreandoFiltro] = useState(false);
-  const textoRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<EditorMensajeHandle>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const filtro = filtros.find((f) => f.id === filtroId) || null;
   const negocio = session?.negocioName || "Bookmy";
@@ -272,14 +277,9 @@ function AsistenteCampana({
   };
 
   const insertarVariable = (v: string) => {
-    const el = textoRef.current;
     const marca = `{{${v}}}`;
-    if (!el) { setMensaje((m) => m + marca); return; }
-    const ini = el.selectionStart ?? mensaje.length;
-    const fin = el.selectionEnd ?? mensaje.length;
-    const nuevo = mensaje.slice(0, ini) + marca + mensaje.slice(fin);
-    setMensaje(nuevo.slice(0, 1000));
-    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(ini + marca.length, ini + marca.length); });
+    if (editorRef.current) editorRef.current.insertar(marca);
+    else setMensaje((m) => m + marca);
   };
 
   const anadirImagen = async (f: File | undefined) => {
@@ -313,6 +313,7 @@ function AsistenteCampana({
       if (canal === "WHATSAPP" && !waDisponible) return t("marketing.waNoDisponible");
       if (canal === "EMAIL" && !asunto.trim()) return t("marketing.faltaAsunto");
       if (mensaje.trim().length < 5) return t("marketing.faltaMensaje");
+      if (mensaje.length > MAX_MENSAJE) return t("marketing.mensajeLargo", { max: MAX_MENSAJE });
     }
     if (p === 3 && cuando === "programar") {
       if (!fecha) return t("marketing.faltaFecha");
@@ -459,14 +460,15 @@ function AsistenteCampana({
                   </Field>
                 )}
                 <Field label={canal === "WHATSAPP" ? t("marketing.mensajeWa") : t("marketing.mensajeMail")} htmlFor="mc-mensaje">
-                  <textarea
+                  <EditorMensaje
                     id="mc-mensaje"
-                    ref={textoRef}
-                    className={styles.textarea}
-                    value={mensaje}
-                    maxLength={1000}
+                    ref={editorRef}
+                    valor={mensaje}
+                    onCambio={setMensaje}
                     placeholder={t("marketing.mensajePh")}
-                    onChange={(e) => setMensaje(e.target.value)}
+                    conTitulos={canal === "EMAIL"}
+                    onImagen={() => fileRef.current?.click()}
+                    imagenDeshabilitada={imagenes.length >= MAX_IMAGENES}
                   />
                 </Field>
                 <div className={styles.variables}>
@@ -474,7 +476,7 @@ function AsistenteCampana({
                   {VARIABLES.map((v) => (
                     <button key={v} type="button" className={styles.variable} onClick={() => insertarVariable(v)}>{`{{${v}}}`}</button>
                   ))}
-                  <span className={styles.contador}>{mensaje.length} / 1000</span>
+                  <span className={`${styles.contador} ${mensaje.length > MAX_MENSAJE ? styles.contadorMal : ""}`}>{mensaje.length} / {MAX_MENSAJE}</span>
                 </div>
 
                 {/* Hasta 2 imágenes, con el límite de peso a la vista */}
@@ -498,17 +500,19 @@ function AsistenteCampana({
                       </div>
                     ))}
                     {imagenes.length < MAX_IMAGENES && (
-                      <label className={styles.imagenAnadir}>
+                      <label className={styles.imagenAnadir} onClick={(e) => { e.preventDefault(); fileRef.current?.click(); }}>
                         <Icon name="plus" />
                         <span>{t("marketing.anadirImagen")}</span>
-                        <input
-                          type="file"
-                          accept={TIPOS_IMAGEN.join(",")}
-                          hidden
-                          onChange={(e) => { void anadirImagen(e.target.files?.[0]); e.target.value = ""; }}
-                        />
                       </label>
                     )}
+                    {/* Un solo selector de archivo: lo usan este botón y el de la barra del editor */}
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept={TIPOS_IMAGEN.join(",")}
+                      hidden
+                      onChange={(e) => { void anadirImagen(e.target.files?.[0]); e.target.value = ""; }}
+                    />
                   </div>
                 </div>
               </div>
@@ -527,25 +531,32 @@ function AsistenteCampana({
                         <img key={i} src={img.url} alt="" className={styles.waImagen} />
                       ))}
                       <div className={styles.waBurbuja}>
-                        {vistaPrevia(mensaje) || t("marketing.mensajePh")}
+                        {mensaje
+                          ? <span dangerouslySetInnerHTML={{ __html: aHtmlWhatsapp(vistaPrevia(mensaje)) }} />
+                          : t("marketing.mensajePh")}
                         <span className={styles.waHora}>10:24 ✓✓</span>
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className={styles.mail}>
-                    <div className={styles.mailCab}>
-                      {negocio}
-                      <b>{vistaPrevia(asunto) || t("marketing.asunto")}</b>
+                    {/* Igual que el correo que llega: remitente, asunto, texto con formato,
+                        las imágenes debajo y el botón de reservar */}
+                    <div className={styles.mailRemitente}>
+                      <span className={styles.mailAvatar}>{negocio.charAt(0).toUpperCase()}</span>
+                      <b>{negocio}</b>
                     </div>
-                    <div className={styles.mailCuerpo}>{vistaPrevia(mensaje) || t("marketing.mensajePh")}</div>
-                    {imagenes.length > 0 && (
-                      <div className={styles.mailAdjuntos}>
-                        {imagenes.map((img, i) => (
-                          <span key={i}><Icon name="paperclip" /> {img.nombre} · {img.kb} KB</span>
-                        ))}
-                      </div>
-                    )}
+                    <div className={styles.mailCuerpo}>
+                      <h4 className={styles.mailAsunto}>{vistaPrevia(asunto) || t("marketing.asunto")}</h4>
+                      {mensaje
+                        ? <div className={styles.mailTexto} dangerouslySetInnerHTML={{ __html: aHtml(vistaPrevia(mensaje)) }} />
+                        : <p className={styles.mailVacio}>{t("marketing.mensajePh")}</p>}
+                      {imagenes.map((img, i) => (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img key={i} src={img.url} alt={img.nombre} className={styles.mailImagen} />
+                      ))}
+                      <span className={styles.mailBoton}>{t("marketing.reservarBoton")} →</span>
+                    </div>
                   </div>
                 )}
               </div>
