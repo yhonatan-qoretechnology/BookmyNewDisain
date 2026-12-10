@@ -15,6 +15,8 @@ export const ROUTES = {
   clientes: "/clientes",
   /** Tablero de prospectos (los que aún no son clientes) */
   prospectos: "/clientes/prospectos",
+  /** Segmentos de clientes (filtros guardados para campañas, Pro) */
+  segmentos: "/clientes/segmentos",
   facturacion: "/facturacion",
   facturas: "/facturacion",
   /** Solo las facturas (las que van a la DIAN) */
@@ -89,6 +91,11 @@ const ADMIN_ITEMS_FREE: NavItem[] = [
   { id: "logout", label: "Cerrar sesión", href: ROUTES.login, icon: "logOut" },
 ];
 
+/** Clientes con Segmentos (los filtros de las campañas, que son de Pro). */
+const SEGMENTOS_ITEM: NavItem = { id: "segmentos", label: "Segmentos", href: ROUTES.segmentos, icon: "tag" };
+const conSegmentos = (it: NavItem): NavItem =>
+  it.id === "clientes" ? { ...it, children: [...(it.children ?? []), SEGMENTOS_ITEM] } : it;
+
 /** Personal con su submenú: la lista del equipo y la nómina (Pro). */
 const PERSONAL_CON_NOMINA: NavItem = {
   id: "personal",
@@ -103,7 +110,7 @@ const PERSONAL_CON_NOMINA: NavItem = {
 
 /** Lo que añade Bookmy CRM Pro (contratado o durante la prueba). */
 const ADMIN_ITEMS_PRO: NavItem[] = [
-  ...ADMIN_ITEMS_FREE.slice(0, 7).map((it) => (it.id === "personal" ? PERSONAL_CON_NOMINA : it)),
+  ...ADMIN_ITEMS_FREE.slice(0, 7).map((it) => conSegmentos(it.id === "personal" ? PERSONAL_CON_NOMINA : it)),
   {
     id: "facturacion",
     label: "Facturación",
@@ -143,6 +150,7 @@ export const RUTAS_DE_PAGO: readonly string[] = [
   ROUTES.estadisticas,
   ROUTES.automatizaciones,
   ROUTES.nomina,
+  ROUTES.segmentos,
 ];
 
 /** Nombre del módulo de pago al que pertenece una ruta, si es de pago. */
@@ -159,6 +167,7 @@ export function moduloDePago(pathname: string): string | null {
       [ROUTES.estadisticas]: "estadisticas",
       [ROUTES.automatizaciones]: "campanas",
       [ROUTES.nomina]: "nomina",
+      [ROUTES.segmentos]: "campanas",
     }[ruta] ?? null
   );
 }
@@ -188,6 +197,7 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
       children: [
         { id: "clientesLista", label: "Clientes", href: ROUTES.clientes, icon: "users" },
         { id: "prospectos", label: "Prospectos", href: ROUTES.prospectos, icon: "tag" },
+        { id: "segmentos", label: "Segmentos", href: ROUTES.segmentos, icon: "tag" },
       ],
     },
     {

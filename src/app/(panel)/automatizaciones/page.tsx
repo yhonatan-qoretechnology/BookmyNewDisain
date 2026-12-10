@@ -92,6 +92,11 @@ export default function AutomatizacionesPage() {
   const pestana: Pestana = eleccion ?? (esSuper ? "reglas" : "clientesCampanas");
   /* «Usar en campaña» desde un filtro abre el asistente con él elegido */
   const [filtroParaCampana, setFiltroParaCampana] = useState<number | null>(null);
+  /* Desde Clientes → Segmentos: «Nueva campaña» llega con ?filtro=ID */
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("filtro"));
+    if (id > 0) { setFiltroParaCampana(id); setEleccion("clientesCampanas"); }
+  }, []);
   /* El superadmin elige de qué negocio son los clientes */
   const [empresaSel, setEmpresaSel] = useState("");
   const { data: empresas } = useData(

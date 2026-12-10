@@ -27,6 +27,7 @@ const PAGE_KEY: Record<string, string> = {
   [ROUTES.reservaNueva]: "reservas",
   [ROUTES.clientes]: "clientes",
   [ROUTES.prospectos]: "prospectos",
+  [ROUTES.segmentos]: "segmentos",
   [ROUTES.facturacion]: "facturacion",
   [ROUTES.gastos]: "gastos",
   [ROUTES.facturasDian]: "facturasDian",
