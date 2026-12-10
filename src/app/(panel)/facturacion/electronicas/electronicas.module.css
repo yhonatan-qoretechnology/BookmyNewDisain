@@ -139,8 +139,11 @@
 @media (max-width: 760px) {
   .filtros { align-items: stretch; }
   .rango, .estado, .buscar, .reporte { width: 100%; }
-  .fechas { flex: 1; }
-  .fecha input { width: 100%; }
+  .fechas { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); min-width: 0; }
+  .fecha { min-width: 0; padding: 0 8px; }
+  .fecha > svg { display: none; }
+  .fecha input { width: 100%; font-size: 13px; }
+  .rangoLabel { width: 100%; }
   .reporte { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -74,4 +74,9 @@
 .campo input:focus, .campo select:focus, .campo textarea:focus { border-color: var(--accent); box-shadow: var(--ring); }
 
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .kpis, .formGrid { grid-template-columns: 1fr; } .tablero { grid-template-columns: repeat(4, 82vw); } }
+@media (max-width: 620px) {
+  .kpis, .formGrid { grid-template-columns: 1fr; }
+  /* En móvil las columnas pasan de lado a lado con imán */
+  .tablero { grid-template-columns: repeat(4, 82vw); scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+  .columna { scroll-snap-align: start; }
+}
