@@ -402,7 +402,7 @@
   background: var(--grad-teal); color: #fff;
   border: 0;
   border-radius: 16px 5px 16px 16px;
-  box-shadow: 0 4px 12px rgba(13, 157, 109, .22), var(--highlight);
+  box-shadow: 0 4px 12px color-mix(in oklab, var(--teal-600) 22%, transparent), var(--highlight);
 }
 /* El fondo ya es --grad-teal; la sombra no tiene token y --teal-600 cambia
    en oscuro, asi que se deriva del token solo cuando manda otra marca. */

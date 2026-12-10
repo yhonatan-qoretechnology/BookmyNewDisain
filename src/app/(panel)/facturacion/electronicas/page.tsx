@@ -29,7 +29,7 @@ import { AnimatedNumber } from "@/components/animations";
 import Icon from "@/components/ui/Icon";
 import EmptyState from "@/components/ui/EmptyState";
 import PlanProLock from "@/components/plan/PlanProLock";
-import { descargarFacturaPdf } from "@/components/facturacion/facturaPdf";
+import { descargarFacturaPdf, descargarFacturasPdf } from "@/components/facturacion/facturaPdf";
 import { descargarReporteDian } from "@/components/facturacion/reporteDianPdf";
 import styles from "./electronicas.module.css";
 
@@ -70,6 +70,7 @@ export default function FacturasElectronicasPage() {
   const [facturasMarcadas, setFacturasMarcadas] = useState<Set<number>>(new Set());
   const [bajando, setBajando] = useState<number | null>(null);
   const [reporte, setReporte] = useState(false);
+  const [bajandoGrupo, setBajandoGrupo] = useState<number | null>(null);
 
   const { data: grupos, loading, error } = useData(
     () => FacturasController.enviosDian(),
@@ -155,6 +156,43 @@ export default function FacturasElectronicasPage() {
     setMarcados(sig);
   };
 
+  const textosFactura = () => {
+    const doc = t("facturacion.docFactura");
+    return {
+      factura: doc, emitida: t("facturacion.emitida"), receptor: t("facturacion.receptor"),
+      concepto: t("facturacion.concepto"), cantidad: t("facturacion.cantidad"), precio: t("facturacion.precio"),
+      subtotal: t("facturacion.subtotal"), total: t("gastos.total"), estado: t("common.state"),
+      reserva: t("facturacion.reserva"), sede: t("facturacion.sede"), nit: etiqueta("fiscal"),
+      servicio: t("common.service"), fecha: t("common.date"), cliente: t("common.client"),
+      metodoPago: t("common.price"), profesional: t("common.specialist"), pie: doc,
+    };
+  };
+
+  /* Todo el grupo en un PDF: una factura por página */
+  const descargarGrupo = async (g: ApiEnvioDian) => {
+    setBajandoGrupo(g.id);
+    try {
+      if (!cacheFacturas.current) cacheFacturas.current = await FacturasController.list(session, {}, locale, pais.moneda);
+      const lista = g.facturas
+        .map((x) => cacheFacturas.current!.find((f) => f.apiId === x.paymentId))
+        .filter((f): f is Factura => !!f);
+      if (!lista.length) { toast(t("dian.pdfNoEncontrado"), "error"); return; }
+      const emisores = new Map<string, Awaited<ReturnType<typeof EmisorController.get>>>();
+      const conEmisor = [];
+      for (const f of lista) {
+        const clave = f.sedeId ?? "";
+        if (!emisores.has(clave)) emisores.set(clave, await EmisorController.get(session, f.sedeId));
+        conEmisor.push({ factura: f, emisor: emisores.get(clave)! });
+      }
+      await descargarFacturasPdf(conEmisor, textosFactura(), { locale: pais.locale, decimales: pais.decimalesMoneda }, `${g.codigo}.pdf`);
+      toast(t("dian.grupoListo", { n: lista.length, codigo: g.codigo }), "success");
+    } catch {
+      toast(t("facturacion.pdfError"), "error");
+    } finally {
+      setBajandoGrupo(null);
+    }
+  };
+
   /* PDF de una factura: el mismo que en Facturación (se busca por id de pago) */
   const cacheFacturas = useRef<Factura[] | null>(null);
   const descargarFactura = async (paymentId: number) => {
@@ -164,15 +202,7 @@ export default function FacturasElectronicasPage() {
       const f = cacheFacturas.current.find((x) => x.apiId === paymentId);
       if (!f) { toast(t("dian.pdfNoEncontrado"), "error"); return; }
       const emisor = await EmisorController.get(session, f.sedeId);
-      const doc = t("facturacion.docFactura");
-      await descargarFacturaPdf(f, emisor, {
-        factura: doc, emitida: t("facturacion.emitida"), receptor: t("facturacion.receptor"),
-        concepto: t("facturacion.concepto"), cantidad: t("facturacion.cantidad"), precio: t("facturacion.precio"),
-        subtotal: t("facturacion.subtotal"), total: t("gastos.total"), estado: t("common.state"),
-        reserva: t("facturacion.reserva"), sede: t("facturacion.sede"), nit: etiqueta("fiscal"),
-        servicio: t("common.service"), fecha: t("common.date"), cliente: t("common.client"),
-        metodoPago: t("common.price"), profesional: t("common.specialist"), pie: doc,
-      }, { locale: pais.locale, decimales: pais.decimalesMoneda });
+      await descargarFacturaPdf(f, emisor, textosFactura(), { locale: pais.locale, decimales: pais.decimalesMoneda });
       toast(t("facturacion.pdfListo"), "success");
     } catch {
       toast(t("facturacion.pdfError"), "error");
@@ -342,6 +372,12 @@ export default function FacturasElectronicasPage() {
                           <td className={styles.centro}><b className={styles.total}>{fmtMoneda(g.total)}</b></td>
                           <td className={styles.centro}><span className={`${styles.estadoTxt} ${styles[`est${g.estado}`]}`}>{t(`dian.est${g.estado}`)}</span></td>
                           <td className={styles.centro}>
+                            <div className={styles.acciones}>
+                            <button type="button" className={styles.descargarGrupo} onClick={() => descargarGrupo(g)} disabled={bajandoGrupo === g.id}
+                              title={t("dian.descargarGrupo")} aria-label={`${t("dian.descargarGrupo")} ${g.codigo}`}>
+                              {bajandoGrupo === g.id ? <span className={styles.spinnerMini} /> : <Icon name="download" width={14} height={14} />}
+                              <span>PDF</span>
+                            </button>
                             {abierto ? (
                               <button type="button" className={styles.detalleAbierto} onClick={() => alternarAbierto(g.id)} aria-expanded>
                                 <Icon name="search" width={14} height={14} />
@@ -356,6 +392,7 @@ export default function FacturasElectronicasPage() {
                                 </button>
                               </div>
                             )}
+                            </div>
                           </td>
                         </motion.tr>
                         <tr className={styles.detalleFila}>

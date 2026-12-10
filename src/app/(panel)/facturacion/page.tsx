@@ -45,7 +45,7 @@ export default function FacturacionPage() {
   const { locale } = useI18n();
   const { session } = useSession();
   const { pais, fmtMoneda, etiqueta } = useRegion();
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
 
   /* --- búsqueda libre (ID/Cliente/Servicio en una sola caja) + fecha --- */
   const [fQuery, setFQuery] = useState("");
@@ -60,6 +60,7 @@ export default function FacturacionPage() {
   const fTipo = soloFacturas ? "factura" : fTipoElegido;
   const [ver, setVer] = useState<Factura | null>(null);
   const [bajando, setBajando] = useState<string | null>(null);
+  const [cobrando, setCobrando] = useState<string | null>(null);
   const [nuevaOpen, setNuevaOpen] = useState(false);
   /* Envío a la DIAN (solo en Facturas): facturas marcadas y las que se están enviando */
   const router = useRouter();
@@ -213,6 +214,28 @@ export default function FacturacionPage() {
     } finally {
       setBajando(null);
     }
+  };
+
+  /* Pendiente → Pagado, con confirmación: no tiene vuelta atrás desde aquí */
+  const marcarPagado = (f: Factura) => {
+    if (!f.apiId) return;
+    confirm({
+      title: t("facturacion.marcarPagadoTitulo", { id: f.id }),
+      message: t("facturacion.marcarPagadoTexto", { total: fmtMoneda(f.total), cliente: f.cliente }),
+      confirmLabel: t("facturacion.marcarPagado"),
+      onConfirm: async () => {
+        setCobrando(f.id);
+        try {
+          await FacturasController.marcarPagado(f.apiId!);
+          toast(t("facturacion.marcadoPagado", { id: f.id }), "success");
+          await reload();
+        } catch (e) {
+          toast(e instanceof Error ? e.message : t("common.error"), "error");
+        } finally {
+          setCobrando(null);
+        }
+      },
+    });
   };
 
   if (sinAccesoPro) {
@@ -391,6 +414,11 @@ export default function FacturacionPage() {
                 )}
                 <td>
                   <div className={styles.rowActions}>
+                    {f.estado === "pendiente" && f.apiId && (
+                      <Button variant="ghost" size="sm" onClick={() => marcarPagado(f)} disabled={cobrando === f.id}>
+                        <Icon name="check" width={14} height={14} /> {t("facturacion.pagadoCorto")}
+                      </Button>
+                    )}
                     {soloFacturas && enviables.includes(f) && (
                       <IconButton
                         onClick={() => setEnviando([f])}

@@ -9,7 +9,8 @@
    El fondo se desvanece y la caja sube con muelle; al salir, ambos
    con una curva corta para que no se quede "colgando".
 ============================================================ */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { EASE_OUT, SPRING_SOFT } from "@/components/animations";
 import styles from "./Modal.module.css";
@@ -31,6 +32,12 @@ export default function Modal({
   contentScroll?: boolean;
 }) {
   const reduce = useReducedMotion();
+  /* Se pinta en <body> (portal): dentro de la página, cualquier padre con
+     transform (las animaciones de entrada) atrapa el `position: fixed` y la
+     capa del modal, y las pestañas o menús de la página quedaban por encima
+     del popup (Automatizaciones). */
+  const [montado, setMontado] = useState(false);
+  useEffect(() => { setMontado(true); }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -39,7 +46,8 @@ export default function Modal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  return (
+  if (!montado) return null;
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -62,7 +70,8 @@ export default function Modal({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 

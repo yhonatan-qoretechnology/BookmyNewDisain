@@ -628,10 +628,15 @@ export interface ApiEmpresaPlanPago {
   vence: string;
   pagadoEn: string | null;
   estado: ApiEstadoPagoPlan;
+  /** ISO 4217; null en los cobros antiguos (EUR) */
+  moneda?: string | null;
+  metodo?: ApiMetodoCobroPro | null;
   notificado: boolean;
   createdAt: string;
   empresa?: { id: number; nombre: string };
 }
+
+export type ApiMetodoCobroPro = "TRANSFERENCIA" | "TARJETA" | "EFECTIVO" | "WISE" | "STRIPE" | "OTRO";
 
 export interface ApiEmpresaPlanPagosPage {
   items: ApiEmpresaPlanPago[];
@@ -1773,6 +1778,8 @@ export interface ApiNominaPago {
   metodo: "TRANSFERENCIA" | "EFECTIVO";
   estado: "PENDIENTE" | "PAGADO" | "FALLIDO";
   fechaPago: string | null;
+  /** Foto o PDF del pago que subió el negocio */
+  comprobanteUrl?: string | null;
   createdAt: string;
 }
 
@@ -1795,7 +1802,30 @@ export interface ApiNominaEmpleado {
   metodoPagoNomina: "TRANSFERENCIA" | "EFECTIVO";
   pagasAnuales: number;
   retencionIrpf: number;
+  tipoContrato?: string | null;
+  email?: string | null;
   pago: ApiNominaPago | null;
+}
+
+/** Concepto propio de la empresa en la nómina */
+export interface ApiConceptoNomina {
+  concepto: string;
+  tipo: "DEVENGO" | "DEDUCCION";
+  pct?: number;
+  valor?: number;
+}
+
+/** GET /nomina/config: porcentajes efectivos y los oficiales por defecto */
+export interface ApiNominaConfig {
+  empresaId: number;
+  empresaNombre: string;
+  pais: string;
+  moneda: string;
+  decimales: number;
+  valores: Record<string, number | boolean>;
+  porDefecto: Record<string, number | boolean>;
+  otros: ApiConceptoNomina[];
+  editable: boolean;
 }
 
 export interface ApiNominaMes {
@@ -1808,4 +1838,22 @@ export interface ApiNominaHistorico {
   total: number;
   pagados: number;
   empleados: number;
+}
+
+/* ── Prospectos (GET /prospectos) ── */
+export type ApiEstadoProspecto = "NUEVO" | "CONTACTADO" | "EN_PROCESO" | "CONVERTIDO";
+export type ApiOrigenProspecto = "WHATSAPP" | "MANUAL" | "WEB" | "REDES" | "REFERIDO" | "OTRO";
+export interface ApiProspecto {
+  id: number;
+  empresaId: number | null;
+  nombre: string;
+  telefono: string | null;
+  email: string | null;
+  nota: string | null;
+  origen: ApiOrigenProspecto;
+  estado: ApiEstadoProspecto;
+  orden: number;
+  ultimoContacto: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

@@ -7,7 +7,7 @@
 ============================================================ */
 import { http } from "@/api/http";
 import { EP } from "@/api/endpoints";
-import type { ApiNominaEmpleado, ApiNominaHistorico, ApiNominaMes } from "@/api/types";
+import type { ApiConceptoNomina, ApiNominaConfig, ApiNominaEmpleado, ApiNominaHistorico, ApiNominaMes } from "@/api/types";
 
 export interface FiltrosNomina {
   empresaId?: string;
@@ -22,7 +22,7 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 export type ConfigNomina = Partial<Pick<ApiNominaEmpleado,
-  "salarioBase" | "comisionPct" | "departamento" | "cargo" | "metodoPagoNomina" | "pagasAnuales" | "retencionIrpf">>;
+  "salarioBase" | "comisionPct" | "departamento" | "cargo" | "metodoPagoNomina" | "pagasAnuales" | "retencionIrpf" | "tipoContrato">>;
 
 export const NominaController = {
   mes(periodo: string, f: FiltrosNomina = {}) {
@@ -50,5 +50,20 @@ export const NominaController = {
   },
   configurar(profesionalId: number, datos: ConfigNomina) {
     return http.patch(EP.nominaEmpleado(profesionalId), datos);
+  },
+  /** Porcentajes y conceptos propios de la empresa */
+  verConfig(empresaId?: string) {
+    return http.get<ApiNominaConfig>(EP.nominaConfig + qs({ empresaId }));
+  },
+  guardarConfig(datos: { [clave: string]: number | boolean | undefined | ApiConceptoNomina[] }, empresaId?: string) {
+    return http.put<ApiNominaConfig>(EP.nominaConfig, { ...datos, ...(empresaId && { empresaId: Number(empresaId) }) });
+  },
+  /** Sube el comprobante (foto o PDF) y, si se pide, marca el pago como pagado */
+  subirComprobante(id: number, archivo: File, marcarPagado: boolean, fechaPago?: string) {
+    const form = new FormData();
+    form.append("comprobante", archivo, archivo.name);
+    form.append("marcarPagado", String(marcarPagado));
+    if (fechaPago) form.append("fechaPago", fechaPago);
+    return http.postForm(EP.nominaComprobante(id), form);
   },
 };

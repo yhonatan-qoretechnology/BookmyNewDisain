@@ -146,3 +146,8 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner, .spinnerMini { animation-duration: 1.6s; }
 }
+
+/* Descargar todo el grupo en un PDF */
+.descargarGrupo { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid color-mix(in oklab, var(--accent) 45%, transparent); border-radius: 10px; background: color-mix(in oklab, var(--accent) 10%, var(--surface)); color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background-color .2s; }
+.descargarGrupo:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 18%, var(--surface)); }
+.descargarGrupo:disabled { opacity: .6; cursor: wait; }

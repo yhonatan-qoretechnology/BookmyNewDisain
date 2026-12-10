@@ -18,8 +18,8 @@
      redefine estas variables, nunca el `background`, para que los
      estados con significado (urgente en ambar, caducada en gris) sigan
      ganando por orden de cascada. */
-  --aviso-marca:  #0d9d6d;
-  --aviso-oferta: #12b981;
+  --aviso-marca:  var(--teal-600);
+  --aviso-oferta: var(--teal-500);
   --aviso-fondo:  #0a4434;
   background: linear-gradient(120deg, var(--aviso-marca), var(--aviso-fondo) 78%);
   box-shadow: var(--shadow-md);

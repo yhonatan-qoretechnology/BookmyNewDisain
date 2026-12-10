@@ -6,7 +6,7 @@
   position: relative; overflow: hidden;
   display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px;
   padding: 26px; border-radius: var(--r-xl);
-  background: linear-gradient(135deg, #0a7b56 0%, #0d9d6d 45%, #12b981 100%);
+  background: linear-gradient(135deg, var(--teal-700) 0%, var(--teal-600) 45%, var(--teal-500) 100%);
   color: #fff; box-shadow: var(--shadow-md);
 }
 .hero::after {

@@ -87,6 +87,24 @@ export async function descargarFacturaPdf(
   doc.save(nombreFacturaPdf(f));
 }
 
+/**
+ * Varias facturas en UN solo PDF, una por página (descarga por grupo de la DIAN).
+ * @param facturas Cada una con el emisor de su sede.
+ */
+export async function descargarFacturasPdf(
+  facturas: { factura: Factura; emisor: Emisor }[],
+  x: TextosPdf,
+  fmt: FormatoMoneda,
+  nombreArchivo: string,
+): Promise<void> {
+  if (!facturas.length) return;
+  let doc: DocPdf | undefined;
+  for (const { factura, emisor } of facturas) {
+    doc = await construirPdf(factura, emisor, x, fmt, doc);
+  }
+  doc?.save(nombreArchivo);
+}
+
 /** El mismo PDF como archivo, para compartirlo (WhatsApp, etc.). */
 export async function facturaPdfComoArchivo(
   f: Factura,
@@ -98,14 +116,28 @@ export async function facturaPdfComoArchivo(
   return new File([doc.output("blob")], nombreFacturaPdf(f), { type: "application/pdf" });
 }
 
+/** El documento de jsPDF (cargado bajo demanda) */
+async function nuevoDoc() {
+  const jsPDF = (await import("jspdf")).default;
+  return new jsPDF({ unit: "mm", format: "a4" });
+}
+type DocPdf = Awaited<ReturnType<typeof nuevoDoc>>;
+
 async function construirPdf(
   f: Factura,
   emisor: Emisor,
   x: TextosPdf,
   fmt: FormatoMoneda,
+  /** Si llega, la factura se añade en una página nueva de este documento */
+  existente?: DocPdf,
 ) {
-  const jsPDF = (await import("jspdf")).default;
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  let doc: DocPdf;
+  if (existente) {
+    doc = existente;
+    doc.addPage();
+  } else {
+    doc = await nuevoDoc();
+  }
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 18;                 // margen lateral

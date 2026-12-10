@@ -12,22 +12,22 @@
   color-scheme: light;
 
   /* ── Marca ────────────────────────────────────────────
-     Los verdes son los mismos de bookmy.es para que la web y
-     el panel se reconozcan como el mismo producto; el panel
-     usa los tonos profundos, que aguantan mejor una jornada
-     de trabajo, y deja el neón para los acentos del modo
-     oscuro. */
-  --teal-50:   #e3f8ef;
-  --teal-100:  #bdeeda;
-  --teal-400:  #2fd39a;
-  --teal-500:  #12b981;
-  --teal-600:  #0d9d6d;
-  --teal-700:  #0a7b56;
-  --neon:      #39ff8c;
+     Verde lima (antes el verde menta de bookmy.es). El tono de
+     los botones (--teal-600, #5c9a0e) tiene el mismo contraste
+     con el texto blanco que el verde anterior; el oscuro usa
+     los lima claros. Los nombres --teal-* se mantienen para no
+     tocar todos los módulos. */
+  --teal-50:   #f3fbe4;
+  --teal-100:  #def5b8;
+  --teal-400:  #a3e635;
+  --teal-500:  #84cc16;
+  --teal-600:  #5c9a0e;
+  --teal-700:  #4a7c0c;
+  --neon:      #b8ff3a;
   /* Turquesa heredado de los resplandores del panel (#0fcfae). Va como canales
      RGB sueltos para poder usarlo en rgba() con la opacidad de cada sitio. En
      BookMy resuelve al mismo color de siempre; bajo otra marca, al suyo. */
-  --marca-glow: 15, 207, 174;
+  --marca-glow: 132, 204, 22;
 
   --navy-900:  #101a24;
   --navy-700:  #2c3a48;
@@ -40,7 +40,7 @@
   --amber:     #f59e0b;
   --red:       #ef4444;
   --blue:      #2563eb;
-  --green:     #12b981;
+  --green:     #65a30d;
   /* Pareja lisa de --grad-purple y --grad-coral (su tono de cierre).
      Hacen falta porque las variantes de las tarjetas KPI tinen su
      sombra con --accent, y sin estos dos esos dos KPI proyectaban un
@@ -48,7 +48,7 @@
   --purple:    #7c3aed;
   --coral:     #e11d48;
 
-  --grad-teal:   linear-gradient(140deg, #2fd39a, #0d9d6d);
+  --grad-teal:   linear-gradient(140deg, #84cc16, #5c9a0e);
   --grad-amber:  linear-gradient(140deg, #fbbf24, #f59e0b);
   --grad-red:    linear-gradient(140deg, #f87171, #dc2626);
   --grad-blue:   linear-gradient(140deg, #60a5fa, #2563eb);
@@ -63,7 +63,7 @@
   --shadow-sm:   0 1px 2px rgba(16, 26, 36, .05), 0 2px 6px rgba(16, 26, 36, .04);
   --shadow-md:   0 2px 6px rgba(16, 26, 36, .05), 0 14px 28px rgba(16, 26, 36, .07);
   --shadow-lg:   0 4px 12px rgba(16, 26, 36, .07), 0 28px 56px rgba(16, 26, 36, .12);
-  --shadow-icon: 0 6px 16px rgba(13, 157, 109, .28);
+  --shadow-icon: 0 6px 16px rgba(92, 154, 14, .28);
   --ring:        0 0 0 4px var(--teal-50);
 
   /* ── Curvas ───────────────────────────────────────────
@@ -91,7 +91,7 @@
   --surface-elevated: #ffffff;
   --canvas:           #eef3f1;            /* lienzo liso bajo los paneles */
   --nav-hover:        var(--teal-50);
-  --row-hover:        rgba(13, 157, 109, .05);
+  --row-hover:        rgba(92, 154, 14, .05);
   --track:            var(--border);
 
   --radius-panel: 30px;
@@ -144,16 +144,16 @@
   --navy-700:  #c2d3cb;
   --slate-500: #8fa49b;
   --slate-300: #5b6f66;
-  --teal-50:   rgba(47, 211, 154, .14);
-  --teal-100:  rgba(47, 211, 154, .24);
-  --teal-500:  #2fd39a;
-  --teal-600:  #35e0a5;
-  --teal-700:  #6bf7b4;
+  --teal-50:   rgba(163, 230, 53, .14);
+  --teal-100:  rgba(163, 230, 53, .24);
+  --teal-500:  #a3e635;
+  --teal-600:  #b5ec4f;
+  --teal-700:  #d2f78a;
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .22);
   --shadow-md: 0 2px 8px rgba(0, 0, 0, .35), 0 16px 32px rgba(0, 0, 0, .3);
   --shadow-lg: 0 4px 16px rgba(0, 0, 0, .4), 0 30px 60px rgba(0, 0, 0, .45);
-  --ring:      0 0 0 4px rgba(47, 211, 154, .22);
+  --ring:      0 0 0 4px rgba(163, 230, 53, .22);
 
   --hover-surface: rgba(255, 255, 255, .06);
   --input-bg:      rgba(255, 255, 255, .04);

@@ -22,7 +22,7 @@
 /* El filo de luz de arriba es lo que convierte el relleno plano en
    plastilina (2.3). Va en todas las variantes llenas. */
 .primary { background: var(--grad-teal); color: #fff; box-shadow: var(--shadow-icon), var(--highlight); }
-.primary:hover:not(:disabled) { box-shadow: 0 10px 24px rgba(13, 157, 109, .38); }
+.primary:hover:not(:disabled) { box-shadow: 0 10px 24px color-mix(in oklab, var(--teal-600) 38%, transparent); }
 /* La del reposo es exactamente --shadow-icon, que ya sigue a la marca. La
    del hover no tiene token y --teal-600 cambia en oscuro, asi que se
    deriva del token solo cuando manda otra marca. */

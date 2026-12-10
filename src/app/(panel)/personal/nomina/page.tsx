@@ -30,6 +30,8 @@ import Icon from "@/components/ui/Icon";
 import PlanProLock from "@/components/plan/PlanProLock";
 import { AnimatedNumber } from "@/components/animations";
 import { descargarReciboNomina, descargarReporteNomina, exportarNominaExcel } from "@/components/nomina/nominaArchivos";
+import ConfigNominaModal from "@/components/nomina/ConfigNominaModal";
+import PagarNominaModal from "@/components/nomina/PagarNominaModal";
 import styles from "./nomina.module.css";
 
 const MESES_ES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -61,6 +63,9 @@ export default function NominaPage() {
   const [empresaId, setEmpresaId] = useState("");
   const [q, setQ] = useState("");
   const [fEstado, setFEstado] = useState("");
+  const [fDepto, setFDepto] = useState("");
+  const [configEmpresa, setConfigEmpresa] = useState(false);
+  const [pagando, setPagando] = useState<ApiNominaEmpleado | null>(null);
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const [procesarOpen, setProcesarOpen] = useState(false);
   const [procesando, setProcesando] = useState(false);
@@ -136,11 +141,13 @@ export default function NominaPage() {
     const term = q.trim().toLowerCase();
     return empleados.filter((e) => {
       if (fEstado && estadoDe(e) !== fEstado) return false;
+      if (fDepto && (e.departamento || "") !== fDepto) return false;
       if (!term) return true;
-      return [e.nombre, e.departamento ?? "", e.cargo ?? "", e.pago?.comprobante ?? ""].some((c) => c.toLowerCase().includes(term));
+      return [e.nombre, e.email ?? "", e.departamento ?? "", e.cargo ?? "", e.pago?.comprobante ?? ""].some((c) => c.toLowerCase().includes(term));
     });
-  }, [empleados, q, fEstado]);
-  const pagina = usePaginacion(filtrados, { porPagina: POR_PAGINA, resetKey: `${periodo}|${q}|${fEstado}|${empresaId}` });
+  }, [empleados, q, fEstado, fDepto]);
+  const departamentos = useMemo(() => [...new Set(empleados.map((e) => e.departamento).filter((d): d is string => !!d))].sort(), [empleados]);
+  const pagina = usePaginacion(filtrados, { porPagina: POR_PAGINA, resetKey: `${periodo}|${q}|${fEstado}|${fDepto}|${empresaId}` });
 
   const pagablesVisibles = pagina.visibles.filter((e) => e.pago && e.pago.estado !== "PAGADO");
   const todosMarcados = pagablesVisibles.length > 0 && pagablesVisibles.every((e) => marcados.has(e.pago!.id));
@@ -208,6 +215,10 @@ export default function NominaPage() {
           <p>{t("nomina.resumenSub")}</p>
         </div>
         <div className={styles.cabFiltros}>
+          <button type="button" className={styles.btnConfig} onClick={() => setConfigEmpresa(true)}
+            disabled={esSuper && !empresaId} title={esSuper && !empresaId ? t("nomina.eligeEmpresaConfig") : t("nomina.configEmpresa")}>
+            <Icon name="settings" width={16} height={16} /> {t("nomina.configEmpresa")}
+          </button>
           {esSuper && empresasOpt.length > 0 && (
             <label className={styles.selectCaja}>
               <Icon name="building" width={16} height={16} />
@@ -312,6 +323,15 @@ export default function NominaPage() {
               <Icon name="search" width={15} height={15} />
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("nomina.buscar")} />
             </label>
+            {departamentos.length > 0 && (
+              <label className={styles.selectCaja}>
+                <select value={fDepto} onChange={(e) => setFDepto(e.target.value)} aria-label={t("nomina.colDepartamento")}>
+                  <option value="">{t("nomina.todosDeptos")}</option>
+                  {departamentos.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <Icon name="chevron" width={14} height={14} />
+              </label>
+            )}
             <label className={styles.selectCaja}>
               <select value={fEstado} onChange={(e) => setFEstado(e.target.value)} aria-label={t("nomina.colEstado")}>
                 <option value="">{t("nomina.todosEstados")}</option>
@@ -340,6 +360,7 @@ export default function NominaPage() {
                     <th>{t("nomina.colEmpleado")}</th>
                     <th>{t("nomina.colDepartamento")}</th>
                     <th>{t("nomina.colCargo")}</th>
+                    <th>{t("nomina.colContrato")}</th>
                     <th>{t("nomina.colSalario")}</th>
                     <th>{t("nomina.colFecha")}</th>
                     <th>{t("nomina.colMetodo")}</th>
@@ -364,28 +385,43 @@ export default function NominaPage() {
                         <td>
                           <div className={styles.persona}>
                             {foto ? <img src={foto} alt="" /> : <span className={styles.iniciales}>{e.nombre.split(" ").map((p) => p[0]).slice(0, 2).join("")}</span>}
-                            <div><b>{e.nombre}</b>{esSuper && e.empresaNombre && <small>{e.empresaNombre}</small>}</div>
+                            <div><b>{e.nombre}</b>{(e.email || (esSuper && e.empresaNombre)) && <small>{e.email || e.empresaNombre}</small>}</div>
                           </div>
                         </td>
                         <td>{e.departamento || <span className={styles.muted}>—</span>}</td>
                         <td>{e.cargo || <span className={styles.muted}>—</span>}</td>
+                        <td>{e.tipoContrato || <span className={styles.muted}>—</span>}</td>
                         <td className={styles.num}>{e.pago ? fmt(e.pago.neto, e) : e.salarioBase ? <span className={styles.muted}>{fmt(e.salarioBase, e)}</span> : <span className={styles.muted}>—</span>}</td>
                         <td>{e.pago?.fechaPago ? fechaCorta(e.pago.fechaPago) : <span className={styles.muted}>—</span>}</td>
                         <td><span className={styles.metodo}><Icon name={(e.pago?.metodo ?? e.metodoPagoNomina) === "EFECTIVO" ? "wallet" : "building"} width={14} height={14} />{t(`nomina.met${e.pago?.metodo ?? e.metodoPagoNomina}`)}</span></td>
                         <td>
                           {e.pago ? (
-                            <button type="button" className={styles.comprobante} onClick={() => descargarReciboNomina(e, t, fmt, mesLargo(periodo))}>
-                              <Icon name="download" width={13} height={13} />#{e.pago.comprobante}
-                            </button>
+                            <span className={styles.comprobanteCelda}>
+                              <button type="button" className={styles.comprobante} onClick={() => descargarReciboNomina(e, t, fmt, mesLargo(periodo))}>
+                                <Icon name="download" width={13} height={13} />#{e.pago.comprobante}
+                              </button>
+                              {e.pago.comprobanteUrl && (
+                                <a className={styles.soporte} href={fotoUrl(e.pago.comprobanteUrl) ?? "#"} target="_blank" rel="noopener noreferrer" title={t("nomina.verSoporte")} aria-label={t("nomina.verSoporte")}>
+                                  <Icon name="paperclip" width={13} height={13} />
+                                </a>
+                              )}
+                            </span>
                           ) : <span className={styles.muted}>—</span>}
                         </td>
                         <td><span className={`${styles.estado} ${styles[`e${est}`]}`}>{est === "PAGADO" && <Icon name="check" width={11} height={11} />}{t(`nomina.est${est}`)}</span></td>
                         <td className={styles.centro}>
-                          {e.pago ? (
-                            <button type="button" className={styles.btnVer} onClick={() => setVerId(e.profesionalId)}><Icon name="search" width={13} height={13} />{t("nomina.ver")}</button>
-                          ) : (
-                            <button type="button" className={styles.btnVer} onClick={() => setConfig(e)}><Icon name="settings" width={13} height={13} />{t("nomina.configurar")}</button>
-                          )}
+                          <div className={styles.accionesFila}>
+                            {e.pago && e.pago.estado !== "PAGADO" && (
+                              <button type="button" className={styles.btnPagarFila} onClick={() => setPagando(e)}>
+                                <Icon name="wallet" width={13} height={13} />{t("nomina.pagarNomina")}
+                              </button>
+                            )}
+                            {e.pago ? (
+                              <button type="button" className={styles.btnVer} onClick={() => setVerId(e.profesionalId)}><Icon name="search" width={13} height={13} />{t("nomina.ver")}</button>
+                            ) : (
+                              <button type="button" className={styles.btnVer} onClick={() => setConfig(e)}><Icon name="settings" width={13} height={13} />{t("nomina.configurar")}</button>
+                            )}
+                          </div>
                         </td>
                       </motion.tr>
                     );
@@ -455,17 +491,29 @@ export default function NominaPage() {
             <div className={styles.neto}><span>{t("nomina.netoPagar")}</span><b>{fmt(ver.pago.neto, ver)}</b></div>
             <div className={styles.verAcciones}>
               <button type="button" className={styles.btnSecundario} onClick={() => descargarReciboNomina(ver, t, fmt, mesLargo(periodo))}><Icon name="download" width={15} height={15} />{t("nomina.descargarRecibo")}</button>
+              {ver.pago.comprobanteUrl ? (
+                <a className={styles.btnSecundario} href={fotoUrl(ver.pago.comprobanteUrl) ?? "#"} target="_blank" rel="noopener noreferrer"><Icon name="paperclip" width={15} height={15} />{t("nomina.verSoporte")}</a>
+              ) : null}
+              <button type="button" className={styles.btnSecundario} onClick={() => { setVerId(null); setPagando(ver); }}>
+                <Icon name="image" width={15} height={15} />{ver.pago.comprobanteUrl ? t("nomina.cambiarSoporte") : t("nomina.subirSoporte")}
+              </button>
               {ver.pago.estado !== "PAGADO" && <button type="button" className={styles.btnSecundario} disabled={ocupado} onClick={() => recalcular(ver)}><Icon name="loader" width={15} height={15} />{t("nomina.recalcular")}</button>}
               <button type="button" className={styles.btnSecundario} onClick={() => { setVerId(null); setConfig(ver); }}><Icon name="settings" width={15} height={15} />{t("nomina.configurar")}</button>
             </div>
             <ModalActions>
               {ver.pago.estado === "PENDIENTE" && <Button variant="dangerGhost" disabled={ocupado} onClick={() => cambiarEstado(ver.pago!.id, "FALLIDO")}>{t("nomina.marcarFallido")}</Button>}
               {ver.pago.estado !== "PENDIENTE" && <Button variant="ghost" disabled={ocupado} onClick={() => cambiarEstado(ver.pago!.id, "PENDIENTE")}>{t("nomina.marcarPendiente")}</Button>}
-              {ver.pago.estado !== "PAGADO" && <Button disabled={ocupado} onClick={() => pagar([ver.pago!.id])}>{t("nomina.marcarPagado")}</Button>}
+              {ver.pago.estado !== "PAGADO" && <Button disabled={ocupado} onClick={() => { setVerId(null); setPagando(ver); }}>{t("nomina.pagarNomina")}</Button>}
             </ModalActions>
           </div>
         )}
       </Modal>
+
+      {/* ── Porcentajes y conceptos de la empresa ── */}
+      <ConfigNominaModal abierto={configEmpresa} empresaId={empresaId || undefined} onClose={() => setConfigEmpresa(false)} onGuardado={() => { setConfigEmpresa(false); toast(t("nomina.configEmpresaOk"), "success"); }} />
+
+      {/* ── Pagar con comprobante ── */}
+      <PagarNominaModal empleado={pagando} fmt={fmt} mes={mesLargo(periodo)} onClose={() => setPagando(null)} onPagado={() => { setPagando(null); recargar(); }} />
 
       {/* ── Configurar empleado ── */}
       <ConfigModal empleado={config} onClose={() => setConfig(null)} onGuardado={() => { setConfig(null); recargar(); }} />
@@ -546,7 +594,7 @@ function ConfigModal({ empleado, onClose, onGuardado }: { empleado: ApiNominaEmp
     setDeId(empleado.profesionalId);
     setForm({
       salarioBase: empleado.salarioBase, comisionPct: empleado.comisionPct, departamento: empleado.departamento,
-      cargo: empleado.cargo, metodoPagoNomina: empleado.metodoPagoNomina, pagasAnuales: empleado.pagasAnuales, retencionIrpf: empleado.retencionIrpf,
+      cargo: empleado.cargo, metodoPagoNomina: empleado.metodoPagoNomina, pagasAnuales: empleado.pagasAnuales, retencionIrpf: empleado.retencionIrpf, tipoContrato: empleado.tipoContrato ?? null,
     });
   }
   if (!empleado && deId !== null) setDeId(null);
@@ -571,7 +619,7 @@ function ConfigModal({ empleado, onClose, onGuardado }: { empleado: ApiNominaEmp
   };
 
   return (
-    <Modal open={!!empleado} onClose={() => !guardando && onClose()} maxWidth={520}>
+    <Modal open={!!empleado} onClose={() => !guardando && onClose()} maxWidth={680}>
       {empleado && (
         <div className={styles.modal}>
           <h3>{t("nomina.configTitulo", { nombre: empleado.nombre })}</h3>
@@ -586,6 +634,11 @@ function ConfigModal({ empleado, onClose, onGuardado }: { empleado: ApiNominaEmp
               <input value={form.departamento ?? ""} maxLength={60} onChange={(e) => set("departamento", e.target.value)} /></label>
             <label className={styles.campo}><span>{t("nomina.cargo")}</span>
               <input value={form.cargo ?? ""} maxLength={80} onChange={(e) => set("cargo", e.target.value)} /></label>
+            <label className={styles.campo}><span>{t("nomina.tipoContrato")}</span>
+              <select value={form.tipoContrato ?? ""} onChange={(e) => set("tipoContrato", e.target.value || null)}>
+                <option value="">—</option>
+                {["Indefinido", "Fijo", "Obra o labor", "Prestación de servicios", "Prácticas"].map((c) => <option key={c} value={c}>{t(`nomina.contrato_${c.replace(/\s|ó|á/g, "")}`)}</option>)}
+              </select></label>
             <label className={styles.campo}><span>{t("nomina.metodo")}</span>
               <select value={form.metodoPagoNomina ?? "TRANSFERENCIA"} onChange={(e) => set("metodoPagoNomina", e.target.value as "TRANSFERENCIA" | "EFECTIVO")}>
                 <option value="TRANSFERENCIA">{t("nomina.metTRANSFERENCIA")}</option>

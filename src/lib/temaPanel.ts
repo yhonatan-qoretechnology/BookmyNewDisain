@@ -9,7 +9,7 @@
 
 /** Colores de marca sugeridos (el primero es el de Bookmy). */
 export const COLORES_SUGERIDOS = [
-  "#0d9d6d", // Bookmy
+  "#5c9a0e", // Bookmy (verde lima)
   "#2563eb", // azul
   "#7c3aed", // violeta
   "#db2777", // rosa
@@ -96,6 +96,9 @@ const bloque = (sel: string, vars: Record<string, string>) =>
     hoja propia con más especificidad que globals.css, en claro y oscuro. */
 export function aplicarTema(color: string | null | undefined) {
   if (typeof document === "undefined") return;
+  /* El verde menta de antes (#0d9d6d) era el «color de Bookmy» de la lista:
+     quien lo eligió quería el de Bookmy, que ahora es el verde lima. */
+  if (color && color.toLowerCase() === "#0d9d6d") color = null;
   let el = document.getElementById(ID_ESTILO) as HTMLStyleElement | null;
   if (!esColorValido(color)) {
     el?.remove();

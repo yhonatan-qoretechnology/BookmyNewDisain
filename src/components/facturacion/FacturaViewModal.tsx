@@ -37,6 +37,8 @@ function Contenido({
   const { t } = useI18n();
   const { pais, etiqueta } = useRegion();
   const { toast } = useUi();
+  const [cobrandoModal, setCobrandoModal] = useState(false);
+  const [confirmarCobro, setConfirmarCobro] = useState(false);
   const [generando, setGenerando] = useState(false);
   /** itemId del adicional que se está quitando (bloquea los demás botones) */
   const [quitando, setQuitando] = useState<number | null>(null);
@@ -102,6 +104,21 @@ function Contenido({
       toast(e instanceof Error ? e.message : t("common.error"), "error");
     } finally {
       setAplicandoCupon(false);
+    }
+  };
+
+  const marcarPagado = async () => {
+    if (!f.apiId) return;
+    setCobrandoModal(true);
+    try {
+      await FacturasController.marcarPagado(f.apiId);
+      toast(t("facturacion.marcadoPagado", { id: f.id }), "success");
+      setConfirmarCobro(false);
+      await onActualizada?.();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t("common.error"), "error");
+    } finally {
+      setCobrandoModal(false);
     }
   };
 
@@ -302,6 +319,31 @@ function Contenido({
         </>
       }
     >
+      {/* ── Pendiente → Pagado ── */}
+      {f.estado === "pendiente" && f.apiId && (
+        <div className={styles.envioCorreo} data-no-print>
+          <div className={styles.envioFila}>
+            <label style={{ flex: 1 }}>
+              {confirmarCobro ? t("facturacion.marcarPagadoTexto", { total: fmtMoneda(f.total, f.moneda, pais.locale, pais.decimalesMoneda), cliente: f.cliente }) : t("facturacion.pendienteAviso")}
+            </label>
+            {confirmarCobro ? (
+              <>
+                <Button size="sm" onClick={() => void marcarPagado()} disabled={cobrandoModal}>
+                  <Icon name="check" /> {t("facturacion.marcarPagado")}
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setConfirmarCobro(false)} disabled={cobrandoModal}>
+                  {t("common.cancel")}
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" onClick={() => setConfirmarCobro(true)}>
+                <Icon name="check" /> {t("facturacion.marcarPagado")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ── Ticket → factura (la factura es la que va a la DIAN) ── */}
       {f.tipo === "ticket" && f.estado !== "cancelado" && f.apiId && (
         <div className={styles.envioCorreo} data-no-print>

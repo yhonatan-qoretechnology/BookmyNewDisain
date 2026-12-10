@@ -13,6 +13,8 @@ export const ROUTES = {
   reservas: "/reservas",
   reservaNueva: "/reservas/nueva",
   clientes: "/clientes",
+  /** Tablero de prospectos (los que aún no son clientes) */
+  prospectos: "/clientes/prospectos",
   facturacion: "/facturacion",
   facturas: "/facturacion",
   /** Solo las facturas (las que van a la DIAN) */
@@ -68,7 +70,13 @@ export const sedeEditarPath = (id: number | string) => `/sedes/${id}/editar`;
 const ADMIN_ITEMS_FREE: NavItem[] = [
   { id: "dashboard", label: "Dashboard", href: ROUTES.dashboard, icon: "layout" },
   { id: "reservas", label: "Reservas", href: ROUTES.reservas, icon: "calendar" },
-  { id: "clientes", label: "Clientes", href: ROUTES.clientes, icon: "users" },
+  {
+    id: "clientes", label: "Clientes", href: ROUTES.clientes, icon: "users",
+    children: [
+      { id: "clientesLista", label: "Clientes", href: ROUTES.clientes, icon: "users" },
+      { id: "prospectos", label: "Prospectos", href: ROUTES.prospectos, icon: "tag" },
+    ],
+  },
   { id: "servicios", label: "Servicios", href: ROUTES.servicios, icon: "scissors" },
   { id: "personal", label: "Personal", href: ROUTES.personal, icon: "user" },
   { id: "calendario", label: "Calendario", href: ROUTES.calendario, icon: "calendar" },
@@ -175,7 +183,13 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
     /* Cola de verificaciones de identidad de los negocios */
     { id: "verificacion", label: "Verificaciones", href: ROUTES.verificacion, icon: "shield" },
     { id: "reservas", label: "Reservas", href: ROUTES.reservas, icon: "calendar" },
-    { id: "clientes", label: "Clientes", href: ROUTES.clientes, icon: "users" },
+    {
+      id: "clientes", label: "Clientes", href: ROUTES.clientes, icon: "users",
+      children: [
+        { id: "clientesLista", label: "Clientes", href: ROUTES.clientes, icon: "users" },
+        { id: "prospectos", label: "Prospectos", href: ROUTES.prospectos, icon: "tag" },
+      ],
+    },
     {
       id: "facturacion",
       label: "Facturación",

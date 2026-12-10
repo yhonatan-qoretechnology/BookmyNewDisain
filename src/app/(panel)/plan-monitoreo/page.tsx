@@ -65,7 +65,12 @@ export default function PlanMonitoreoPage() {
   const [empresaId, setEmpresaId] = useState("");
   const [monto, setMonto] = useState("");
   const [vence, setVence] = useState("");
+  const [moneda, setMoneda] = useState("");
+  const [metodo, setMetodo] = useState("TRANSFERENCIA");
   const [creando, setCreando] = useState(false);
+  /* «Marcar pagado» pide cómo se pagó */
+  const [cobrar, setCobrar] = useState<ApiEmpresaPlanPago | null>(null);
+  const [metodoCobro, setMetodoCobro] = useState("TRANSFERENCIA");
 
   useEffect(() => { setPage(1); }, [estado]);
 
@@ -98,15 +103,28 @@ export default function PlanMonitoreoPage() {
   if (session && session.role !== "superadmin") return null;
 
   const abrirNuevo = () => {
-    setEmpresaId(""); setMonto(""); setVence("");
+    setEmpresaId(""); setMonto(""); setVence(""); setMoneda(""); setMetodo("TRANSFERENCIA");
     setNuevoOpen(true);
+  };
+  /* Moneda por defecto: la del país de la empresa elegida */
+  const monedaDeEmpresa = (id: string) => {
+    const e = empresas.find((x) => String(x.id) === id);
+    return e?.country?.moneda || e?.pais?.moneda || "EUR";
+  };
+  const fmtMontoPago = (p: ApiEmpresaPlanPago) => {
+    const m = p.moneda || "EUR";
+    try {
+      return new Intl.NumberFormat(locale === "en" ? "en-US" : "es-ES", { style: "currency", currency: m, maximumFractionDigits: m === "COP" || m === "CLP" ? 0 : 2 }).format(p.monto);
+    } catch {
+      return `${p.monto.toFixed(2)} ${m}`;
+    }
   };
 
   const crearPago = async () => {
     if (!empresaId || !monto || Number(monto) <= 0 || !vence) return;
     setCreando(true);
     try {
-      await EmpresasApi.planPagos.crear(Number(empresaId), { monto: Number(monto), vence });
+      await EmpresasApi.planPagos.crear(Number(empresaId), { monto: Number(monto), vence, moneda: moneda || monedaDeEmpresa(empresaId), metodo });
       toast(t("planMonitoreo.creado"), "success");
       setNuevoOpen(false);
       await reload();
@@ -119,21 +137,20 @@ export default function PlanMonitoreoPage() {
   };
 
   const marcarPagado = (pago: ApiEmpresaPlanPago) => {
-    confirm({
-      title: t("planMonitoreo.marcarPagado"),
-      message: t("planMonitoreo.marcarPagadoConfirmar"),
-      confirmLabel: t("planMonitoreo.marcarPagado"),
-      onConfirm: async () => {
-        try {
-          await EmpresasApi.planPagos.marcarPagado(pago.id);
-          toast(t("planMonitoreo.marcarPagadoOk"), "success");
-          void reload();
-          void reloadResumen();
-        } catch (e) {
-          toast(e instanceof ApiError ? e.message : t("planMonitoreo.marcarPagadoError"), "error");
-        }
-      },
-    });
+    setMetodoCobro(pago.metodo || "TRANSFERENCIA");
+    setCobrar(pago);
+  };
+  const confirmarCobro = async () => {
+    if (!cobrar) return;
+    try {
+      await EmpresasApi.planPagos.marcarPagado(cobrar.id, metodoCobro);
+      toast(t("planMonitoreo.marcarPagadoOk"), "success");
+      setCobrar(null);
+      void reload();
+      void reloadResumen();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t("common.error"), "error");
+    }
   };
 
   return (
@@ -185,6 +202,7 @@ export default function PlanMonitoreoPage() {
             headers={[
               t("planMonitoreo.colEmpresa"),
               t("planMonitoreo.colMonto"),
+              t("planMonitoreo.colMetodo"),
               t("planMonitoreo.colVence"),
               t("planMonitoreo.colEstado"),
               t("planMonitoreo.colPagadoEn"),
@@ -194,7 +212,8 @@ export default function PlanMonitoreoPage() {
             {pagina.items.map((p) => (
               <tr key={p.id}>
                 <td>{p.empresa?.nombre || `#${p.empresaId}`}</td>
-                <td>{p.monto.toFixed(2)}</td>
+                <td><b>{fmtMontoPago(p)}</b></td>
+                <td>{p.metodo ? t(`planMonitoreo.metodo.${p.metodo}`) : "—"}</td>
                 <td>{fmtFecha(p.vence, locale)}</td>
                 <td><Badge kind={badgeDeEstado(p.estado)}>{t(`planMonitoreo.estado.${p.estado}`)}</Badge></td>
                 <td>{p.pagadoEn ? fmtFecha(p.pagadoEn, locale) : "—"}</td>
@@ -219,8 +238,20 @@ export default function PlanMonitoreoPage() {
             {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
           </select>
         </Field>
-        <Field label={t("planMonitoreo.monto")} htmlFor="pm-monto">
-          <input id="pm-monto" type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} />
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 120px", gap: 12 }}>
+          <Field label={t("planMonitoreo.monto")} htmlFor="pm-monto">
+            <input id="pm-monto" type="number" min="0" step="0.01" value={monto} onChange={(e) => setMonto(e.target.value)} />
+          </Field>
+          <Field label={t("planMonitoreo.moneda")} htmlFor="pm-moneda">
+            <select id="pm-moneda" value={moneda || (empresaId ? monedaDeEmpresa(empresaId) : "EUR")} onChange={(e) => setMoneda(e.target.value)}>
+              {[...new Set([moneda || (empresaId ? monedaDeEmpresa(empresaId) : "EUR"), "EUR", "COP", "USD", "MXN", "ARS", "CLP", "PEN", "VES", "BRL", "GBP"])].map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </Field>
+        </div>
+        <Field label={t("planMonitoreo.colMetodo")} htmlFor="pm-metodo">
+          <select id="pm-metodo" value={metodo} onChange={(e) => setMetodo(e.target.value)}>
+            {METODOS.map((m) => <option key={m} value={m}>{t(`planMonitoreo.metodo.${m}`)}</option>)}
+          </select>
         </Field>
         <Field label={t("planMonitoreo.vence")} htmlFor="pm-vence">
           <input id="pm-vence" type="date" value={vence} onChange={(e) => setVence(e.target.value)} />
@@ -232,6 +263,23 @@ export default function PlanMonitoreoPage() {
           </Button>
         </ModalActions>
       </Modal>
+
+      {/* Marcar pagado: cómo se cobró */}
+      <Modal open={!!cobrar} onClose={() => setCobrar(null)}>
+        <ModalTitle>{t("planMonitoreo.marcarPagado")}</ModalTitle>
+        {cobrar && <p style={{ margin: "0 0 12px", color: "var(--slate-500)", fontSize: 13.5 }}>{cobrar.empresa?.nombre} · {fmtMontoPago(cobrar)}</p>}
+        <Field label={t("planMonitoreo.colMetodo")} htmlFor="pm-metodo-cobro">
+          <select id="pm-metodo-cobro" value={metodoCobro} onChange={(e) => setMetodoCobro(e.target.value)}>
+            {METODOS.map((m) => <option key={m} value={m}>{t(`planMonitoreo.metodo.${m}`)}</option>)}
+          </select>
+        </Field>
+        <ModalActions>
+          <Button variant="ghost" onClick={() => setCobrar(null)}>{t("common.cancel")}</Button>
+          <Button onClick={() => void confirmarCobro()}>{t("planMonitoreo.marcarPagado")}</Button>
+        </ModalActions>
+      </Modal>
     </>
   );
 }
+
+const METODOS = ["TRANSFERENCIA", "TARJETA", "EFECTIVO", "WISE", "STRIPE", "OTRO"] as const;

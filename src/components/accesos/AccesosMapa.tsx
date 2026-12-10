@@ -74,7 +74,7 @@ export default function AccesosMapa({ accesos }: { accesos: ApiAccesoUsuario[] }
         icon: {
           path: google.maps.SymbolPath.CIRCLE,
           scale: Math.min(6 + Math.sqrt(p.veces) * 3, 22),
-          fillColor: p.fallidos > 0 ? "#ef4444" : "#12b981",
+          fillColor: p.fallidos > 0 ? "#ef4444" : "#65a30d",
           fillOpacity: 0.85,
           strokeColor: "#ffffff",
           strokeWeight: 2,

@@ -356,6 +356,11 @@ export const FacturasController = {
     return http.get<ApiEnvioDian[]>(EP.dianEnvios + (qs ? `?${qs}` : ""));
   },
 
+  /** Pendiente → Pagado — PATCH /payments/:id/marcar-pagado. */
+  async marcarPagado(apiId: number): Promise<void> {
+    await PaymentsApi.marcarPagado(apiId);
+  },
+
   /** Pasa un ticket a factura — PATCH /payments/:id/facturar. */
   async pasarAFactura(apiId: number): Promise<void> {
     await PaymentsApi.facturar(apiId);

@@ -282,9 +282,9 @@ export const EmpresasApi = {
       http.get<ApiEmpresaPlanPagosPage>(EP.planPagosTodos + qs(params as Record<string, string | number | undefined>)),
     resumen: () => http.get<ApiEmpresaPlanPagosResumen>(EP.planPagosResumen),
     /** PATCH /empresas/plan-pagos/:id/marcar-pagado */
-    marcarPagado: (pagoId: number) => http.patch<ApiEmpresaPlanPago>(EP.planPagoMarcarPagado(pagoId)),
+    marcarPagado: (pagoId: number, metodo?: string) => http.patch<ApiEmpresaPlanPago>(EP.planPagoMarcarPagado(pagoId), metodo ? { metodo } : {}),
     /** POST /empresas/:id/plan-pagos — registra un cobro para una empresa. */
-    crear: (empresaId: number, data: { monto: number; vence: string }) =>
+    crear: (empresaId: number, data: { monto: number; vence: string; moneda?: string; metodo?: string }) =>
       http.post<ApiEmpresaPlanPago>(EP.empresaPlanPagosCrear(empresaId), data),
     /** GET /empresas/:id/plan-pagos — de una sola empresa. */
     listarDeEmpresa: (empresaId: number) =>
@@ -599,6 +599,8 @@ export const PaymentsApi = {
   filter: (params: { userId?: number; sedeId?: number } = {}) =>
     http.get<ApiPaymentFiltered[]>(EP.paymentsFilter + qs({ userId: params.userId, sedeId: params.sedeId })),
   confirm: (id: number) => http.patch<ApiPayment>(EP.paymentConfirm(id)),
+  /** Pendiente → Pagado (el negocio ya cobró). */
+  marcarPagado: (id: number) => http.patch<ApiPayment>(EP.paymentMarcarPagado(id)),
   cancel: (id: number, data?: { reason?: string }) => http.patch<ApiPayment>(EP.paymentCancel(id), data),
   /** Pasa un ticket a factura (consecutivo del negocio). */
   facturar: (id: number) => http.patch<ApiPayment>(EP.paymentFacturar(id)),

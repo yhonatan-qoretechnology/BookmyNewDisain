@@ -252,6 +252,8 @@ export const EP = {
       ⚠️ No valida token/rol: el front decide qué mandar según la sesión. */
   paymentsFilter: "/payments/filter",
   paymentConfirm: (id: number) => `/payments/${id}/confirm`,
+  /** PATCH: Facturación marca un ticket/factura pendiente como pagado */
+  paymentMarcarPagado: (id: number) => `/payments/${id}/marcar-pagado`,
   paymentCancel: (id: number) => `/payments/${id}/cancel`,
   /** PATCH: el ticket pasa a factura con el siguiente número del negocio */
   paymentFacturar: (id: number) => `/payments/${id}/facturar`,
@@ -267,6 +269,10 @@ export const EP = {
   nominaEstado: (id: number) => `/nomina/${id}/estado`,
   nominaPago: (id: number) => `/nomina/${id}`,
   nominaEmpleado: (profesionalId: number) => `/nomina/empleado/${profesionalId}`,
+  nominaConfig: "/nomina/config",
+  prospectos: "/prospectos",
+  prospecto: (id: number) => `/prospectos/${id}`,
+  nominaComprobante: (id: number) => `/nomina/${id}/comprobante`,
   /** POST: cobro de «Otro servicio» (concepto y precio a mano) */
   paymentOtro: "/payments/otro",
   /** Historial del pago (Stripe, Wise, reembolsos, disputas). */

@@ -79,7 +79,7 @@
 }
 .mapaLeyenda span { display: inline-flex; align-items: center; gap: 6px; }
 .puntoOk, .puntoFallo { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
-.puntoOk { background: #12b981; }
+.puntoOk { background: var(--teal-500); }
 .puntoFallo { background: #ef4444; }
 @media (max-width: 600px) { .mapa { height: 240px; } }
 .seccionMapa { margin-bottom: 20px; }

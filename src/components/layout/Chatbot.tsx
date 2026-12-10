@@ -46,6 +46,10 @@ const FAQ_SECCION: Record<string, string> = {
   empresa: "empresas",
   resena: "resenas",
   facturacion: "facturacion",
+  dian: "facturacion",
+  nomina: "personal",
+  prospectos: "clientes",
+  campanas: "automatizaciones",
   preferencias: "configuracion",
 };
 
