@@ -58,7 +58,8 @@ export default function Rail() {
 
   const role: Rol = session?.role || "superadmin";
   const pro = session?.plan?.planEfectivo === "PRO";
-  const menu = useMemo(() => navParaSesion(role, pro), [role, pro]);
+  const platino = !!session?.plan?.platino;
+  const menu = useMemo(() => navParaSesion(role, pro, platino), [role, pro, platino]);
   const principales = useMemo(() => seccionesPrincipales(role, menu), [role, menu]);
   const { grupos, pie } = useMemo(() => seccionesDelRail(role, menu, principales), [role, menu, principales]);
   const idActivo = useMemo(() => seccionActiva(menu, pathname), [menu, pathname]);

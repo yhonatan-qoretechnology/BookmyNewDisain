@@ -4,12 +4,13 @@
 ============================================================ */
 import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { moduloDePago, ROUTES } from "@/constants";
+import { esRutaPlatino, moduloDePago, ROUTES } from "@/constants";
 import { useSession } from "@/context/SessionContext";
 import { useI18n } from "@/i18n";
 import { rutaDeLogin } from "@/lib/loginOrigen";
 import AppShell from "@/components/layout/AppShell";
 import { PageTransition } from "@/components/motion/PageTransition";
+import PlanPlatinoLock from "@/components/plan/PlanPlatinoLock";
 import PlanProLock from "@/components/plan/PlanProLock";
 import ProVenceBanner from "@/components/plan/ProVenceBanner";
 import TrialBanner from "@/components/plan/TrialBanner";
@@ -51,6 +52,8 @@ const PAGE_KEY: Record<string, string> = {
   [ROUTES.referidos]: "referidos",
   [ROUTES.automatizaciones]: "automatizaciones",
   [ROUTES.ayuda]: "ayuda",
+  [ROUTES.contabilidad]: "contabilidad",
+  [ROUTES.contabilidadDocumentos]: "contabilidadDocumentos",
 };
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -106,6 +109,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   const key = PAGE_KEY[pathname]
     || (pathname.startsWith(`${ROUTES.sedes}/`) ? "sedes" : "")
     || (pathname.startsWith(`${ROUTES.accesos}/`) ? "accesos" : "")
+    || (pathname.startsWith(`${ROUTES.contabilidad}/`) ? "contabilidad" : "")
     || "dashboard";
   const title = t(`pages.${key}.title`);
   const accent = t(`pages.${key}.accent`);
@@ -115,6 +119,15 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
   const modulo = moduloDePago(pathname);
   const esPro = session.role === "superadmin" || session.plan?.planEfectivo === "PRO";
   const bloqueado = !!modulo && !esPro;
+
+  /* Contabilidad es de Bookmy Platino y del negocio entero: la ve el dueño
+     que lo tiene y el superadmin. A un administrador de sede se le enseña
+     la misma pantalla que a quien no lo ha contratado, porque el API
+     tampoco le deja entrar. */
+  const sinPlatino =
+    esRutaPlatino(pathname) &&
+    session.role !== "superadmin" &&
+    !(session.role === "owner" && session.plan?.platino);
 
   return (
     <AppShell
@@ -142,7 +155,7 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
           armazón (sidebar, topbar, avisos de plan) NO se re-anima al
           navegar, solo cambia el contenido. */}
       <PageTransition routeKey={pathname}>
-        {bloqueado ? <PlanProLock modulo={modulo!} /> : children}
+        {sinPlatino ? <PlanPlatinoLock /> : bloqueado ? <PlanProLock modulo={modulo!} /> : children}
       </PageTransition>
     </AppShell>
   );

@@ -115,6 +115,8 @@ export const EP = {
   registroNegocio: "/empresas/registro",
   /** GET plan y prueba · POST activa la prueba · PATCH cambia el contratado */
   empresaPlan: (id: number) => `/empresas/${id}/plan`,
+  /** PATCH — activa o quita Bookmy Platino (solo superadmin) */
+  empresaPlatino: (id: number) => `/empresas/${id}/platino`,
   empresaPrueba: (id: number) => `/empresas/${id}/prueba`,
   /** PATCH multipart — campo "logo". Devuelve la Empresa actualizada. */
   empresaLogo: (id: number) => `/empresas/${id}/logo`,
@@ -337,6 +339,15 @@ export const EP = {
      El alcance por sede/empresa lo resuelve el backend a partir del token
      (gasto.service.ts → resolveSedeScope), así que los filtros que se
      manden fuera de ese alcance se ignoran o responden 403. */
+  /* @Controller('contabilidad/documentos') — JWT + dueño o superadmin +
+     Bookmy Platino (PlanPlatinoGuard). */
+  documentos: "/contabilidad/documentos",
+  documentosResumen: "/contabilidad/documentos/resumen",
+  documentoById: (id: number) => `/contabilidad/documentos/${id}`,
+  documentoArchivo: (id: number) => `/contabilidad/documentos/${id}/archivo`,
+  documentoRestaurar: (id: number) => `/contabilidad/documentos/${id}/restaurar`,
+  documentoDefinitivo: (id: number) => `/contabilidad/documentos/${id}/definitivo`,
+
   gastosFilter: "/gastos/filter",
   gastos: "/gastos",
   gastoById: (id: number) => `/gastos/${id}`,

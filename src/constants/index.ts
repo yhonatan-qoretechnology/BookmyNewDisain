@@ -57,6 +57,10 @@ export const ROUTES = {
   membresias: "/membresias",
   /** Ayuda / Documentación — el botón del menú lateral, para todos los roles */
   ayuda: "/ayuda",
+  /** Contabilidad (Bookmy Platino): portada con las secciones del módulo */
+  contabilidad: "/contabilidad",
+  /** Contabilidad · Centro documental: contratos, facturas, comprobantes */
+  contabilidadDocumentos: "/contabilidad/documentos",
 } as const;
 
 /** Vista de edición de una sede (Datos + Imágenes) — reemplaza el
@@ -172,6 +176,35 @@ export function moduloDePago(pathname: string): string | null {
   );
 }
 
+/**
+ * Contabilidad: el módulo de Bookmy Platino. Va creciendo por secciones;
+ * cada una que se abre es un hijo más (y una pestaña más arriba).
+ * El padre y el primer hijo comparten ruta a propósito, igual que en
+ * Facturación: `/contabilidad` es el resumen.
+ */
+const CONTABILIDAD_ITEM: NavItem = {
+  id: "contabilidad",
+  label: "Contabilidad",
+  href: ROUTES.contabilidad,
+  icon: "chart",
+  children: [
+    { id: "contabilidadResumen", label: "Resumen", href: ROUTES.contabilidad, icon: "grid" },
+    { id: "contabilidadDocumentos", label: "Centro documental", href: ROUTES.contabilidadDocumentos, icon: "fileText" },
+  ],
+};
+
+/**
+ * Módulos que solo entran en Bookmy Platino. Mismo trato que
+ * RUTAS_DE_PAGO: quien no lo tenga no los ve en el menú y, si escribe la
+ * ruta, se le enseña qué es en vez de un error.
+ */
+export const RUTAS_PLATINO: readonly string[] = [ROUTES.contabilidad];
+
+/** true si la ruta pertenece a un módulo de Bookmy Platino. */
+export function esRutaPlatino(pathname: string): boolean {
+  return RUTAS_PLATINO.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
 const EMPLOYEE_ITEMS: NavItem[] = [
   { id: "emp-main", label: "Mis Reservas", href: ROUTES.employeeDashboard, icon: "calendar" },
   { id: "calendario", label: "Calendario", href: ROUTES.employeeCalendario, icon: "calendar" },
@@ -214,6 +247,8 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
       ],
     },
     { id: "estadisticas", label: "Estadísticas", href: ROUTES.estadisticas, icon: "barChart" },
+    /* Bookmy Platino. El superadmin entra eligiendo la empresa. */
+    CONTABILIDAD_ITEM,
     { id: "servicios", label: "Servicios", href: ROUTES.servicios, icon: "scissors" },
     { id: "calendario", label: "Calendario", href: ROUTES.calendario, icon: "calendar" },
     PERSONAL_CON_NOMINA,
@@ -239,16 +274,22 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
 /**
  * Menú de la sesión: el superadmin lo ve todo; un negocio ve el plan
  * gratuito y, si tiene Pro (contratado o de prueba), los cuatro módulos
- * de pago.
+ * de pago. Con Bookmy Platino, el dueño ve además Contabilidad.
  */
-export function navParaSesion(role: string, pro: boolean): NavItem[] {
+export function navParaSesion(role: string, pro: boolean, platino = false): NavItem[] {
   if (role === "superadmin" || role === "employee") return NAV_BY_ROLE[role] ?? [];
   const items = pro ? ADMIN_ITEMS_PRO : ADMIN_ITEMS_FREE;
   /* Los referidos son del negocio entero: solo los gestiona su dueño. */
   if (role !== "owner") return items.filter((i) => i.id !== "referidos");
   /* El dueño gestiona también a los administradores de sus sedes. */
   const i = items.findIndex((it) => it.id === "personal");
-  return [...items.slice(0, i + 1), ADMINS_SEDES_ITEM, ...items.slice(i + 1)];
+  const delDueno = [...items.slice(0, i + 1), ADMINS_SEDES_ITEM, ...items.slice(i + 1)];
+  /* La contabilidad es del negocio entero, no de una sede: solo el dueño,
+     y solo con Platino. Va detrás de Estadísticas, con el resto del dinero. */
+  if (!platino) return delDueno;
+  const j = delDueno.findIndex((it) => it.id === "estadisticas");
+  const tras = j >= 0 ? j : delDueno.findIndex((it) => it.id === "plan") - 1;
+  return [...delDueno.slice(0, tras + 1), CONTABILIDAD_ITEM, ...delDueno.slice(tras + 1)];
 }
 
 const ADMINS_SEDES_ITEM: NavItem = {

@@ -143,6 +143,9 @@ export interface ApiEmpresa {
   plan?: "FREE" | "PRO";
   trialEndsAt?: string | null;
   trialUsed?: boolean;
+  /** Bookmy Platino: interruptor y fin opcional (ver PlanService del backend). */
+  platino?: boolean;
+  platinoHasta?: string | null;
   /** Estado de la verificación de identidad; null si nunca envió nada. */
   kyc?: { estado: ApiKycEstado; enviadoEn: string | null; motivoRechazo: string | null } | null;
   /** Bloqueo del superadmin: sus admins no pueden entrar ni recibir reservas. */
@@ -214,6 +217,9 @@ export interface ApiEstadoPlan {
   /** Membresía pagada online */
   proPagadoHasta?: string | null;
   diasProPagado?: number;
+  /** Bookmy Platino: todo Pro y además Contabilidad */
+  platino?: boolean;
+  platinoHasta?: string | null;
 }
 
 /** POST /empresas/registro — alta de un negocio desde la web. */
@@ -1856,4 +1862,81 @@ export interface ApiProspecto {
   ultimoContacto: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/* ── Contabilidad (Bookmy Platino) · Centro documental ─────────
+   @Controller('contabilidad/documentos') del backend. */
+export type ApiTipoDocumentoContable =
+  | "CONTRATO" | "FACTURA_VENTA" | "FACTURA_COMPRA" | "COMPROBANTE"
+  | "EXTRACTO" | "IMPUESTO" | "NOMINA" | "OTRO";
+
+/** Un documento. El archivo no viaja aquí: se pide aparte, con sesión. */
+export interface ApiDocumentoContable {
+  id: number;
+  empresaId: number;
+  tipo: ApiTipoDocumentoContable;
+  titulo: string;
+  notas: string | null;
+  tercero: string | null;
+  numero: string | null;
+  importe: number | null;
+  /** ISO; solo cuenta la fecha */
+  fechaDocumento: string | null;
+  venceEl: string | null;
+  etiquetas: string[];
+  archivoNombre: string;
+  mimeType: string;
+  /** Bytes */
+  tamano: number;
+  /** Con fecha: está en la papelera */
+  eliminadoEn: string | null;
+  createdAt: string;
+  updatedAt: string;
+  subidoPor: { id: number; email: string } | null;
+}
+
+export interface ApiDocumentosPagina {
+  items: ApiDocumentoContable[];
+  total: number;
+  pagina: number;
+  limite: number;
+}
+
+/** GET /contabilidad/documentos/resumen */
+export interface ApiDocumentosResumen {
+  total: number;
+  porTipo: { tipo: ApiTipoDocumentoContable; total: number }[];
+  bytesUsados: number;
+  bytesCuota: number;
+  vencenPronto: number;
+  vencidos: number;
+  enPapelera: number;
+  diasVencePronto: number;
+}
+
+/** Filtros de GET /contabilidad/documentos */
+export interface DocumentosFiltro {
+  q?: string;
+  tipo?: ApiTipoDocumentoContable | "";
+  desde?: string;
+  hasta?: string;
+  vence?: "PRONTO" | "VENCIDOS" | "";
+  papelera?: "1" | "";
+  pagina?: number;
+  limite?: number;
+  /** Solo superadmin */
+  empresaId?: number;
+}
+
+/** Datos editables de un documento (PATCH); null borra el valor. */
+export interface DocumentoDatosDto {
+  titulo?: string;
+  tipo?: ApiTipoDocumentoContable;
+  notas?: string | null;
+  tercero?: string | null;
+  numero?: string | null;
+  importe?: number | null;
+  fechaDocumento?: string | null;
+  venceEl?: string | null;
+  etiquetas?: string[];
 }

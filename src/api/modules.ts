@@ -19,6 +19,7 @@ import type {
   ApiClient, ApiClientDeleteResult, ApiClientsPage, ApiDiaCerradoSede,
   ApiDisponibilidadProfesional, ApiEmpresa, ApiEstadoPlan,
   ApiGasto, ApiGastoUploadResponse, ApiHorarioSede, ApiProfesionalDetalle,
+  ApiDocumentoContable, ApiDocumentosPagina, ApiDocumentosResumen, DocumentoDatosDto, DocumentosFiltro,
   ApiNotification, ApiNotificationsListResponse,
   ApiPais, ApiPayment, ApiPaymentFiltered, ApiPaymentItem, ApiFestivo, ApiContextoFestivos,
   ApiResumenBackup,
@@ -251,6 +252,11 @@ export const EmpresasApi = {
   /** PATCH /empresas/:id/plan — lo cambia el superadmin cuando cobra. */
   cambiarPlan: (id: number, plan: "FREE" | "PRO") =>
     http.patch<ApiEstadoPlan>(EP.empresaPlan(id), { plan }),
+
+  /** PATCH /empresas/:id/platino — el superadmin activa o quita Bookmy
+   *  Platino. `hasta` (AAAA-MM-DD) es opcional: sin fecha, hasta que se quite. */
+  cambiarPlatino: (id: number, activo: boolean, hasta?: string) =>
+    http.patch<ApiEstadoPlan>(EP.empresaPlatino(id), { activo, ...(hasta ? { hasta } : {}) }),
 
   findAll: () => http.get<ApiEmpresa[]>(EP.empresas),
   findOne: (id: number) => http.get<ApiEmpresa>(EP.empresaById(id)),
@@ -1115,4 +1121,35 @@ export const AutomatizacionesApi = {
   cancelarCampana: (id: number) => http.post<ApiCampanaEmail>(EP.campanaCancelar(id)),
   destinatarios: (segmento: ApiSegmentoCampana) =>
     http.get<{ segmento: ApiSegmentoCampana; destinatarios: number }>(EP.campanasDestinatarios + qs({ segmento })),
+};
+
+/* ── Contabilidad (Bookmy Platino) · Centro documental ─────────
+   Los archivos no tienen URL pública: se descargan por el API con el
+   token, así que no valen un <a href> ni un <img src> directos. */
+export const DocumentosApi = {
+  /** GET /contabilidad/documentos — lista paginada y filtrada en el backend. */
+  listar: (f: DocumentosFiltro = {}) =>
+    http.get<ApiDocumentosPagina>(EP.documentos + qs({ ...f })),
+
+  /** GET /contabilidad/documentos/resumen */
+  resumen: (empresaId?: number) =>
+    http.get<ApiDocumentosResumen>(EP.documentosResumen + qs({ empresaId })),
+
+  /** POST multipart: campo `archivo` + los datos del documento. */
+  subir: (form: FormData) => http.postForm<ApiDocumentoContable>(EP.documentos, form),
+
+  /** PATCH — edita los datos; el archivo no se cambia. */
+  actualizar: (id: number, dto: DocumentoDatosDto) =>
+    http.patch<ApiDocumentoContable>(EP.documentoById(id), dto),
+
+  /** DELETE — a la papelera (se puede recuperar). */
+  aPapelera: (id: number) => http.delete<{ id: number }>(EP.documentoById(id)),
+
+  restaurar: (id: number) => http.post<ApiDocumentoContable>(EP.documentoRestaurar(id)),
+
+  /** DELETE definitivo: solo desde la papelera, no se puede deshacer. */
+  eliminarDefinitivo: (id: number) => http.delete<{ id: number }>(EP.documentoDefinitivo(id)),
+
+  /** El archivo, como blob. */
+  archivo: (id: number) => http.download(EP.documentoArchivo(id)),
 };

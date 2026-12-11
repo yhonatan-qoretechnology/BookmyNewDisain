@@ -49,7 +49,8 @@ export default function SubTabs() {
 
   const role: Rol = session?.role || "superadmin";
   const pro = session?.plan?.planEfectivo === "PRO";
-  const menu = useMemo(() => navParaSesion(role, pro), [role, pro]);
+  const platino = !!session?.plan?.platino;
+  const menu = useMemo(() => navParaSesion(role, pro, platino), [role, pro, platino]);
   const seccion = useMemo(() => seccionConHijos(menu, pathname), [menu, pathname]);
   const activo = useMemo(() => (seccion ? hijoActivo(seccion, pathname) : null), [seccion, pathname]);
 

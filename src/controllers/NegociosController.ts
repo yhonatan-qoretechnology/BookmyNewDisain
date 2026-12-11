@@ -23,6 +23,8 @@ const mapEmpresa = (e: ApiEmpresa): Negocio => ({
   trialEndsAt: e.trialEndsAt ?? null,
   /* Una prueba viva vale como Pro aunque el plan contratado sea FREE. */
   enPrueba: !!e.trialEndsAt && new Date(e.trialEndsAt).getTime() > Date.now(),
+  /* Mismo criterio que el backend: encendido y sin caducar. */
+  platino: !!e.platino && (!e.platinoHasta || new Date(e.platinoHasta).getTime() > Date.now()),
   /* Sin fila de KYC es que nunca envió documentación: le toca subirla. */
   kycEstado: e.kyc?.estado ?? "PENDIENTE",
   bloqueada: !!e.bloqueada,

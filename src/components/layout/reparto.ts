@@ -61,7 +61,7 @@ const REPARTO_POR_ROL: Record<string, { grupos: readonly Grupo[]; pie: readonly 
     grupos: [
       { id: "dia", ids: ["dashboard", "reservas", "calendario", "clientes"] },
       { id: "negocios", ids: ["empresas", "administradores", "verificacion", "sedes", "personal", "servicios"] },
-      { id: "dinero", ids: ["facturacion", "estadisticas", "liquidaciones", "membresias", "referidos"] },
+      { id: "dinero", ids: ["facturacion", "estadisticas", "contabilidad", "liquidaciones", "membresias", "referidos"] },
       { id: "plataforma", ids: ["comunicacion", "automatizaciones", "resenas", "stock"] },
       { id: "control", ids: ["accesos", "planMonitoreo", "telemetria"] },
     ],
@@ -75,7 +75,7 @@ const REPARTO_POR_ROL: Record<string, { grupos: readonly Grupo[]; pie: readonly 
     grupos: [
       { id: "dia", ids: ["dashboard", "reservas", "calendario", "clientes"] },
       { id: "tuNegocio", ids: ["servicios", "personal", "sedes", "stock"] },
-      { id: "dinero", ids: ["facturacion", "estadisticas"] },
+      { id: "dinero", ids: ["facturacion", "estadisticas", "contabilidad"] },
       { id: "crecer", ids: ["resenas", "comunicacion", "automatizaciones", "referidos"] },
     ],
     pie: ["plan", "verificacion", "configuracion", "logout"],

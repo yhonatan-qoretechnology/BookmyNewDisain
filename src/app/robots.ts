@@ -37,6 +37,7 @@ const PANEL = [
   "clientes",
   "comunicacion",
   "configuracion",
+  "contabilidad",
   "dashboard",
   "empresas",
   "estadisticas",

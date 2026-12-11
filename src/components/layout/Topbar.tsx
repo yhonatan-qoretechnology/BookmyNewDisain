@@ -109,7 +109,8 @@ export default function Topbar() {
   /* El menú depende del plan del negocio: con Pro (contratado o de
      prueba) aparecen facturación, estadísticas, stock y comunicación. */
   const pro = session?.plan?.planEfectivo === "PRO";
-  const menu = useMemo(() => navParaSesion(role, pro), [role, pro]);
+  const platino = !!session?.plan?.platino;
+  const menu = useMemo(() => navParaSesion(role, pro, platino), [role, pro, platino]);
   const principales = useMemo(() => seccionesPrincipales(role, menu), [role, menu]);
   const idActivo = useMemo(() => seccionActiva(menu, pathname), [menu, pathname]);
 

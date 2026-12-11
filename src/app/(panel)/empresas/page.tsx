@@ -37,7 +37,7 @@ export default function EmpresasPage() {
   const router = useRouter();
   const { session, updateSession } = useSession();
   const booking = useBooking();
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   const { t, locale } = useI18n();
 
   const [search, setSearch] = useState("");
@@ -207,6 +207,33 @@ export default function EmpresasPage() {
   };
 
 
+  /**
+   * Activa o quita Bookmy Platino (Contabilidad). Se confirma antes:
+   * quitarlo le cierra el módulo al negocio en el acto, aunque sus
+   * documentos no se borran.
+   */
+  const cambiarPlatino = (n: Negocio) => {
+    const activar = !n.platino;
+    confirm({
+      title: t(activar ? "platino.activarTitulo" : "platino.quitarTitulo"),
+      message: t(activar ? "platino.activarMsg" : "platino.quitarMsg", { empresa: n.nombre }),
+      confirmLabel: t(activar ? "platino.activar" : "platino.quitar"),
+      onConfirm: async () => {
+        if (cambiandoPlan) return;
+        setCambiandoPlan(n.id);
+        try {
+          await EmpresasApi.cambiarPlatino(Number(n.id), activar);
+          toast(t(activar ? "platino.activado" : "platino.quitado"), "success");
+          await reload();
+        } catch (e) {
+          toast(e instanceof Error ? e.message : "Error", "error");
+        } finally {
+          setCambiandoPlan(null);
+        }
+      },
+    });
+  };
+
   /** Menú ⋯ de una empresa, el mismo en cuadrícula y en lista */
   const accionesDe = (n: Negocio): AccionMenu[] => [
     { etiqueta: t("empresas.viewSedes"), icono: "mapPin", onClick: () => setViendoSedesDe(n) },
@@ -217,6 +244,12 @@ export default function EmpresasPage() {
       icono: "crown",
       deshabilitada: cambiandoPlan === n.id,
       onClick: () => void cambiarPlan(n),
+    },
+    {
+      etiqueta: t(n.platino ? "platino.quitar" : "platino.activar"),
+      icono: "chart",
+      deshabilitada: cambiandoPlan === n.id,
+      onClick: () => cambiarPlatino(n),
     },
     n.bloqueada
       ? { etiqueta: t("empresas.desbloquear"), icono: "play", deshabilitada: bloqueando === n.id, onClick: () => void desbloquear(n) }
@@ -320,9 +353,9 @@ export default function EmpresasPage() {
                         {n.paisNombre ? `${bandera(n.paisIso ?? null)} ${n.paisNombre}` : "—"}
                       </span>
                       <span role="cell">
-                        <span className={`${styles.pastilla} ${n.plan === "PRO" ? styles.pastillaPro : n.enPrueba ? styles.pastillaPrueba : ""}`}>
+                        <span className={`${styles.pastilla} ${n.platino || n.plan === "PRO" ? styles.pastillaPro : n.enPrueba ? styles.pastillaPrueba : ""}`}>
                           <Icon name="crown" width={13} height={13} />
-                          {n.plan === "PRO" ? "Pro" : n.enPrueba ? t("empresas.prueba") : "Free"}
+                          {n.platino ? "Platino" : n.plan === "PRO" ? "Pro" : n.enPrueba ? t("empresas.prueba") : "Free"}
                         </span>
                       </span>
                       <span role="cell">
@@ -361,7 +394,7 @@ export default function EmpresasPage() {
                 {lista.map((n) => {
                   const activa = n.id === session.negocioId;
                   const kyc = n.kycEstado ?? "PENDIENTE";
-                  const planTxt = n.plan === "PRO" ? "Pro" : n.enPrueba ? t("empresas.prueba") : "Free";
+                  const planTxt = n.platino ? "Platino" : n.plan === "PRO" ? "Pro" : n.enPrueba ? t("empresas.prueba") : "Free";
                   return (
                     <SimpleCard
                       key={n.id}
@@ -418,7 +451,7 @@ export default function EmpresasPage() {
                           </span>
                         </button>
                         <div className={styles.casilla}>
-                          <Icon name="crown" className={n.plan === "PRO" || n.enPrueba ? styles.icoPro : styles.icoFree} />
+                          <Icon name="crown" className={n.platino || n.plan === "PRO" || n.enPrueba ? styles.icoPro : styles.icoFree} />
                           <span className={styles.casillaTexto}>
                             <b>{planTxt}</b>
                             <span>{n.enPrueba && n.trialEndsAt

@@ -44,6 +44,8 @@ export interface Negocio {
   trialEndsAt?: string | null;
   /** true mientras la prueba siga viva */
   enPrueba?: boolean;
+  /** Bookmy Platino activo hoy (lo enciende el superadmin) */
+  platino?: boolean;
   /** Verificación de identidad: "PENDIENTE" si nunca envió documentación */
   kycEstado?: "PENDIENTE" | "EN_REVISION" | "APROBADA" | "RECHAZADA";
   /** Bloqueada por el superadmin: ni entran sus admins ni admite reservas */
@@ -133,6 +135,11 @@ export interface EstadoPlan {
   proGratisHasta?: string | null;
   proPagadoHasta?: string | null;
   diasProPagado?: number;
+  /** Bookmy Platino activo hoy: todo Pro y además Contabilidad.
+   *  Opcional porque las sesiones ya guardadas no lo llevan. */
+  platino?: boolean;
+  /** Hasta cuándo vale Platino; null si no tiene fecha de fin. */
+  platinoHasta?: string | null;
 }
 
 export interface Reserva {

@@ -15,6 +15,8 @@ export function usePlan() {
 
   /** El superadmin no pertenece a ningún negocio: lo ve todo. */
   const esPro = session?.role === "superadmin" || estado?.planEfectivo === "PRO";
+  /** Bookmy Platino: Contabilidad. El superadmin entra siempre. */
+  const esPlatino = session?.role === "superadmin" || !!estado?.platino;
 
   const refrescar = useCallback(async () => {
     const empresaId = Number(session?.negocioId);
@@ -32,5 +34,5 @@ export function usePlan() {
     return plan;
   }, [session?.negocioId, updateSession]);
 
-  return { estado, esPro, refrescar, activarPrueba };
+  return { estado, esPro, esPlatino, refrescar, activarPrueba };
 }
