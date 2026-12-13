@@ -46,10 +46,12 @@ import Modal, { ModalTitle, ModalText, ModalActions, Field } from "@/components/
 import styles from "./automatizaciones.module.css";
 import CampanasClientes from "@/components/marketing/CampanasClientes";
 import FiltrosClientes from "@/components/marketing/FiltrosClientes";
+import PlantillasMensaje from "@/components/marketing/PlantillasMensaje";
+import WhatsappConexion from "@/components/marketing/WhatsappConexion";
 import mk from "@/components/marketing/marketing.module.css";
 import { FiltroFacturasController, type OpcionFiltro } from "@/controllers/FacturacionControllers";
 
-type Pestana = "reglas" | "campanas" | "historial" | "clientesCampanas" | "clientesFiltros";
+type Pestana = "reglas" | "campanas" | "historial" | "clientesCampanas" | "clientesFiltros" | "clientesPlantillas" | "clientesWhatsapp";
 
 const KIND_CAMPANA: Record<ApiEstadoCampana, "pendiente" | "confirmada" | "activo" | "cancelado" | "inactivo"> = {
   BORRADOR: "inactivo",
@@ -92,10 +94,15 @@ export default function AutomatizacionesPage() {
   const pestana: Pestana = eleccion ?? (esSuper ? "reglas" : "clientesCampanas");
   /* «Usar en campaña» desde un filtro abre el asistente con él elegido */
   const [filtroParaCampana, setFiltroParaCampana] = useState<number | null>(null);
+  /* «Usar en campaña» desde una plantilla guardada */
+  const [plantillaParaCampana, setPlantillaParaCampana] = useState<number | null>(null);
   /* Desde Clientes → Segmentos: «Nueva campaña» llega con ?filtro=ID */
   useEffect(() => {
     const id = Number(new URLSearchParams(window.location.search).get("filtro"));
     if (id > 0) { setFiltroParaCampana(id); setEleccion("clientesCampanas"); }
+    const p = new URLSearchParams(window.location.search).get("pestana");
+    if (p === "plantillas") setEleccion("clientesPlantillas");
+    if (p === "whatsapp") setEleccion("clientesWhatsapp");
   }, []);
   /* El superadmin elige de qué negocio son los clientes */
   const [empresaSel, setEmpresaSel] = useState("");
@@ -112,7 +119,7 @@ export default function AutomatizacionesPage() {
   if (session && !esSuper && !esNegocio) return null;
 
   const empresaId = esSuper ? (empresaSel ? Number(empresaSel) : undefined) : undefined;
-  const deClientes = pestana === "clientesCampanas" || pestana === "clientesFiltros";
+  const deClientes = pestana === "clientesCampanas" || pestana === "clientesFiltros" || pestana === "clientesPlantillas" || pestana === "clientesWhatsapp";
 
   const tabs = esSuper
     ? [
@@ -121,10 +128,14 @@ export default function AutomatizacionesPage() {
         { id: "historial", label: t("automatizaciones.tabHistorial") },
         { id: "clientesCampanas", label: t("marketing.tabCampanasClientes") },
         { id: "clientesFiltros", label: t("marketing.tabFiltrosClientes") },
+        { id: "clientesPlantillas", label: t("plantillas.tab") },
+        { id: "clientesWhatsapp", label: t("whatsapp.tab") },
       ]
     : [
         { id: "clientesCampanas", label: t("automatizaciones.tabCampanas") },
         { id: "clientesFiltros", label: t("marketing.tabFiltros") },
+        { id: "clientesPlantillas", label: t("plantillas.tab") },
+        { id: "clientesWhatsapp", label: t("whatsapp.tab") },
       ];
 
   return (
@@ -132,7 +143,7 @@ export default function AutomatizacionesPage() {
       <Tabs
         tabs={tabs}
         active={pestana}
-        onChange={(id) => { setEleccion(id as Pestana); setFiltroParaCampana(null); }}
+        onChange={(id) => { setEleccion(id as Pestana); setFiltroParaCampana(null); setPlantillaParaCampana(null); }}
       />
       <div className={styles.contenido}>
         {esSuper && deClientes && (
@@ -153,9 +164,10 @@ export default function AutomatizacionesPage() {
           <>
             {pestana === "clientesCampanas" && (
               <CampanasClientes
-                key={`${empresaId ?? "propia"}-${filtroParaCampana ?? ""}`}
+                key={`${empresaId ?? "propia"}-${filtroParaCampana ?? ""}-${plantillaParaCampana ?? ""}`}
                 empresaId={empresaId}
                 filtroInicial={filtroParaCampana}
+                plantillaInicial={plantillaParaCampana}
                 onIrAFiltros={() => { setEleccion("clientesFiltros"); setFiltroParaCampana(null); }}
               />
             )}
@@ -164,6 +176,16 @@ export default function AutomatizacionesPage() {
                 key={empresaId ?? "propia"}
                 empresaId={empresaId}
                 onNuevaCampana={(id) => { setFiltroParaCampana(id); setEleccion("clientesCampanas"); }}
+              />
+            )}
+            {pestana === "clientesWhatsapp" && (
+              <WhatsappConexion key={empresaId ?? "propia"} empresaId={empresaId} />
+            )}
+            {pestana === "clientesPlantillas" && (
+              <PlantillasMensaje
+                key={empresaId ?? "propia"}
+                empresaId={empresaId}
+                onUsar={(id) => { setFiltroParaCampana(null); setPlantillaParaCampana(id); setEleccion("clientesCampanas"); }}
               />
             )}
           </>

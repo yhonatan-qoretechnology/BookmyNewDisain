@@ -1654,6 +1654,51 @@ export interface ApiCampanaCliente {
   createdAt: string;
 }
 
+export type ApiProveedorWhatsapp = "TWILIO" | "META";
+
+/** WhatsApp propio del negocio (sin credenciales: nunca salen del backend) */
+export interface ApiWhatsappEstado {
+  conectado: boolean;
+  proveedor: ApiProveedorWhatsapp | null;
+  numero: string | null;
+  verificadaEn: string | null;
+  /** Sin número propio, ¿salen las campañas por el número de Bookmy? */
+  respaldoBookmy: boolean;
+}
+
+export interface ConectarWhatsappDto {
+  empresaId?: number;
+  proveedor: ApiProveedorWhatsapp;
+  numero?: string;
+  twilioAccountSid?: string;
+  twilioAuthToken?: string;
+  metaPhoneNumberId?: string;
+  metaAccessToken?: string;
+}
+
+/** Plantilla de mensaje guardada por el negocio para sus campañas */
+export interface ApiPlantillaMensaje {
+  id: number;
+  empresaId: number;
+  nombre: string;
+  canal: ApiCanalCampana;
+  asunto: string | null;
+  mensaje: string;
+  /** Hasta 2 imágenes como data URL (máx. 100 KB cada una) */
+  imagenes: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlantillaMensajeDto {
+  empresaId?: number;
+  nombre: string;
+  canal: ApiCanalCampana;
+  asunto?: string;
+  mensaje: string;
+  imagenes?: string[];
+}
+
 export interface ApiOpcionesMarketing {
   ciudades: string[];
   totalClientes: number;

@@ -9,7 +9,7 @@ import { cabecerasRecaptcha } from "@/lib/recaptcha";
 import type {
   ApiCicloPro, ApiMembresiaMia, ApiMembresiasAdmin, ApiPreciosMembresia, ApiSedesPlan,
   ApiCuponCliente, ApiProgramaReferidosCliente, ApiReferidoClienteFicha, ApiReferidosClientes, ApiTipoDescuento, ApiValidacionCupon,
-  ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiVistaPreviaFiltro, CampanaClienteDto, CriteriosFiltro,
+  ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiPlantillaMensaje, ApiVistaPreviaFiltro, ApiWhatsappEstado, CampanaClienteDto, ConectarWhatsappDto, CriteriosFiltro, PlantillaMensajeDto,
   ApiAccesosPage, ApiAccesosResumen,
   ApiAdminCreateResponse, ApiAppointment, ApiAppointmentStatus, ApiExtendResult, ApiCategory, ApiCategoriaGasto, ApiChatContact, ApiChatMessage, ApiChatUploadResponse, ApiChatUploadAudioResponse,
   ApiAutomatizacion, ApiCampanaEmail, ApiEjecucionAutomatizacion, ApiEventoAutomatizable,
@@ -1093,6 +1093,13 @@ export const MarketingApi = {
   crearCampana: (dto: CampanaClienteDto) => http.post<ApiCampanaCliente>(EP.marketingCampanas, dto),
   enviarCampana: (id: number, empresaId?: number) => http.post<{ ok: boolean }>(EP.marketingCampanaEnviar(id) + qEmpresa(empresaId), {}),
   cancelarCampana: (id: number, empresaId?: number) => http.post<{ ok: boolean }>(EP.marketingCampanaCancelar(id) + qEmpresa(empresaId), {}),
+  plantillas: (empresaId?: number) => http.get<ApiPlantillaMensaje[]>(EP.marketingPlantillas + qEmpresa(empresaId)),
+  crearPlantilla: (dto: PlantillaMensajeDto) => http.post<ApiPlantillaMensaje>(EP.marketingPlantillas, dto),
+  editarPlantilla: (id: number, dto: PlantillaMensajeDto) => http.patch<ApiPlantillaMensaje>(EP.marketingPlantilla(id), dto),
+  borrarPlantilla: (id: number, empresaId?: number) => http.delete<{ ok: boolean }>(EP.marketingPlantilla(id) + qEmpresa(empresaId)),
+  whatsapp: (empresaId?: number) => http.get<ApiWhatsappEstado>(EP.marketingWhatsapp + qEmpresa(empresaId)),
+  conectarWhatsapp: (dto: ConectarWhatsappDto) => http.post<ApiWhatsappEstado>(EP.marketingWhatsapp, dto),
+  desconectarWhatsapp: (empresaId?: number) => http.delete<ApiWhatsappEstado>(EP.marketingWhatsapp + qEmpresa(empresaId)),
 };
 
 export const MembresiaApi = {

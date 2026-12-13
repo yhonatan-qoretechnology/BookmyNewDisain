@@ -4,12 +4,13 @@
    ------------------------------------------------------------
    Lista (Todas / WhatsApp / Correo / Programadas / Enviadas) y
    asistente de 4 pasos: Audiencia → Mensaje → Programación →
-   Resumen. A un lado, la audiencia elegida y las plantillas.
+   Resumen. A un lado, la audiencia elegida y las plantillas
+   (las que guardó el negocio y las de ejemplo).
    El envío lo hace el backend: al momento, en la fecha elegida o
    se guarda como borrador.
 ============================================================ */
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ApiCampanaCliente, ApiCanalCampana, ApiEstadoCampana, ApiFiltroCliente } from "@/api/types";
+import type { ApiCampanaCliente, ApiCanalCampana, ApiEstadoCampana, ApiFiltroCliente, ApiPlantillaMensaje } from "@/api/types";
 import { MarketingApi } from "@/api/modules";
 import { useData } from "@/hooks/useData";
 import { useSession } from "@/context/SessionContext";
@@ -23,10 +24,12 @@ import EmptyState from "@/components/ui/EmptyState";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import MenuAcciones from "@/components/ui/MenuAcciones";
 import { SkTable } from "@/components/ui/Skeleton";
-import { Field } from "@/components/ui/Modal";
+import Modal, { Field, ModalActions, ModalTitle } from "@/components/ui/Modal";
 import { FiltroBuilder, resumenCriterios, useOpcionesEmpresa } from "./FiltrosClientes";
 import EditorMensaje, { type EditorMensajeHandle } from "./EditorMensaje";
-import { aHtml, aHtmlWhatsapp, aPlano } from "./formatoMensaje";
+import { aPlano } from "./formatoMensaje";
+import ImagenesAdjuntas, { MAX_IMAGENES, desdeDataUrls, type ImagenAdjunta, type ImagenesAdjuntasHandle } from "./ImagenesAdjuntas";
+import VistaPreviaMensaje from "./VistaPreviaMensaje";
 import styles from "./marketing.module.css";
 
 const KIND: Record<ApiEstadoCampana, "pendiente" | "confirmada" | "activo" | "cancelado" | "inactivo"> = {
@@ -42,18 +45,7 @@ type Chip = "todas" | "WHATSAPP" | "EMAIL" | "PROGRAMADA" | "ENVIADA";
 const VARIABLES = ["nombre", "negocio", "enlace_reserva"] as const;
 /** El mensaje se guarda con marcas (*negrita*…): el backend admite 2000 caracteres */
 const MAX_MENSAJE = 2000;
-/** Imágenes adjuntas a la campaña: 2 como máximo, de 100 KB cada una */
-const MAX_IMAGENES = 2;
-const MAX_IMAGEN_KB = 100;
-const TIPOS_IMAGEN = ["image/jpeg", "image/png", "image/webp"];
-
-const leerDataUrl = (f: File) =>
-  new Promise<string>((ok, mal) => {
-    const r = new FileReader();
-    r.onload = () => ok(String(r.result));
-    r.onerror = () => mal(r.error);
-    r.readAsDataURL(f);
-  });
+/** Plantillas de ejemplo (textos del diccionario); las del negocio vienen del backend */
 const PLANTILLAS: { id: string; icono: IconName }[] = [
   { id: "promo", icono: "tag" },
   { id: "recordatorio", icono: "calendar" },
@@ -75,11 +67,14 @@ function fmtFechaHora(iso: string | null, locale: string) {
 export default function CampanasClientes({
   empresaId,
   filtroInicial,
+  plantillaInicial,
   onIrAFiltros,
 }: {
   empresaId?: number;
   /** Abre el asistente con este filtro ya elegido (desde «Usar en campaña») */
   filtroInicial?: number | null;
+  /** Abre el asistente con esta plantilla guardada ya cargada */
+  plantillaInicial?: number | null;
   onIrAFiltros?: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -90,9 +85,9 @@ export default function CampanasClientes({
     [] as ApiCampanaCliente[]
   );
   const [chip, setChip] = useState<Chip>("todas");
-  const [creando, setCreando] = useState<boolean>(!!filtroInicial);
+  const [creando, setCreando] = useState<boolean>(!!filtroInicial || !!plantillaInicial);
 
-  useEffect(() => { if (filtroInicial) setCreando(true); }, [filtroInicial]);
+  useEffect(() => { if (filtroInicial || plantillaInicial) setCreando(true); }, [filtroInicial, plantillaInicial]);
 
   /* Mientras haya alguna enviándose, se refresca sola */
   const enviando = campanas.some((c) => c.estado === "ENVIANDO");
@@ -126,6 +121,7 @@ export default function CampanasClientes({
       <AsistenteCampana
         empresaId={empresaId}
         filtroInicial={filtroInicial ?? null}
+        plantillaInicial={plantillaInicial ?? null}
         onCancelar={() => setCreando(false)}
         onIrAFiltros={onIrAFiltros}
         onCreada={async () => { setCreando(false); await reload(); }}
@@ -224,12 +220,14 @@ export default function CampanasClientes({
 function AsistenteCampana({
   empresaId,
   filtroInicial,
+  plantillaInicial,
   onCancelar,
   onCreada,
   onIrAFiltros,
 }: {
   empresaId?: number;
   filtroInicial: number | null;
+  plantillaInicial: number | null;
   onCancelar: () => void;
   onCreada: () => Promise<void> | void;
   onIrAFiltros?: () => void;
@@ -243,6 +241,11 @@ function AsistenteCampana({
     [] as ApiFiltroCliente[]
   );
   const { data: opciones } = useData(() => MarketingApi.opciones(empresaId), [empresaId], null);
+  const { data: guardadas, reload: recargarGuardadas } = useData(
+    () => MarketingApi.plantillas(empresaId).catch(() => [] as ApiPlantillaMensaje[]),
+    [empresaId],
+    [] as ApiPlantillaMensaje[]
+  );
   const { sedes, servicios } = useOpcionesEmpresa(empresaId);
   const waDisponible = !!opciones?.canales.whatsapp;
 
@@ -252,14 +255,17 @@ function AsistenteCampana({
   const [plantilla, setPlantilla] = useState("");
   const [asunto, setAsunto] = useState("");
   const [mensaje, setMensaje] = useState("");
-  const [imagenes, setImagenes] = useState<{ nombre: string; kb: number; url: string }[]>([]);
+  const [imagenes, setImagenes] = useState<ImagenAdjunta[]>([]);
   const [cuando, setCuando] = useState<"ahora" | "programar">("ahora");
   const [fecha, setFecha] = useState("");
   const [nombre, setNombre] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [creandoFiltro, setCreandoFiltro] = useState(false);
+  /* «Guardar como plantilla»: null = cerrado; texto = nombre que se está escribiendo */
+  const [nombrePlantilla, setNombrePlantilla] = useState<string | null>(null);
+  const [guardandoPlantilla, setGuardandoPlantilla] = useState(false);
   const editorRef = useRef<EditorMensajeHandle>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const imagenesRef = useRef<ImagenesAdjuntasHandle>(null);
 
   const filtro = filtros.find((f) => f.id === filtroId) || null;
   const negocio = session?.negocioName || "Bookmy";
@@ -269,11 +275,58 @@ function AsistenteCampana({
     if (filtroId == null && filtros.length === 1) setFiltroId(filtros[0].id);
   }, [filtros, filtroId]);
 
-  const usarPlantilla = (id: string) => {
-    setPlantilla(id);
+  /* El valor del selector: «g:ID» = guardada por el negocio, «e:id» = de ejemplo */
+  const usarPlantilla = (valor: string) => {
+    setPlantilla(valor);
+    const [tipo, id] = [valor.slice(0, 1), valor.slice(2)];
+    if (tipo === "g") {
+      const p = guardadas.find((x) => String(x.id) === id);
+      if (!p) return;
+      if (p.canal === "EMAIL" || waDisponible) setCanal(p.canal);
+      setMensaje(p.mensaje);
+      setAsunto(p.asunto ?? "");
+      setImagenes(desdeDataUrls(p.imagenes, p.nombre));
+      if (!nombre.trim()) setNombre(p.nombre);
+      return;
+    }
     setMensaje(t(`marketing.plantilla_${id}_texto`));
     setAsunto(t(`marketing.plantilla_${id}_asunto`));
     if (!nombre.trim()) setNombre(t(`marketing.plantilla_${id}`));
+  };
+
+  /* Desde Plantillas → «Usar en campaña»: se carga en cuanto llega la lista */
+  const plantillaCargada = useRef(false);
+  useEffect(() => {
+    if (plantillaCargada.current || !plantillaInicial || !guardadas.some((p) => p.id === plantillaInicial)) return;
+    plantillaCargada.current = true;
+    usarPlantilla(`g:${plantillaInicial}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guardadas, plantillaInicial]);
+
+  const guardarComoPlantilla = async () => {
+    const n = (nombrePlantilla ?? "").trim();
+    if (n.length < 2) { toast(t("plantillas.faltaNombre"), "error"); return; }
+    if (canal === "EMAIL" && !asunto.trim()) { toast(t("marketing.faltaAsunto"), "error"); return; }
+    if (mensaje.trim().length < 5) { toast(t("marketing.faltaMensaje"), "error"); return; }
+    setGuardandoPlantilla(true);
+    try {
+      const p = await MarketingApi.crearPlantilla({
+        ...(empresaId && { empresaId }),
+        nombre: n,
+        canal,
+        ...(canal === "EMAIL" && { asunto: asunto.trim() }),
+        mensaje: mensaje.trim(),
+        ...(imagenes.length && { imagenes: imagenes.map((i) => i.url) }),
+      });
+      toast(t("plantillas.guardada"), "success");
+      setNombrePlantilla(null);
+      await recargarGuardadas();
+      setPlantilla(`g:${p.id}`);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : t("common.error"), "error");
+    } finally {
+      setGuardandoPlantilla(false);
+    }
   };
 
   const insertarVariable = (v: string) => {
@@ -281,28 +334,6 @@ function AsistenteCampana({
     if (editorRef.current) editorRef.current.insertar(marca);
     else setMensaje((m) => m + marca);
   };
-
-  const anadirImagen = async (f: File | undefined) => {
-    if (!f) return;
-    if (!TIPOS_IMAGEN.includes(f.type)) { toast(t("marketing.imagenTipo"), "error"); return; }
-    const kb = Math.ceil(f.size / 1024);
-    if (f.size > MAX_IMAGEN_KB * 1024) {
-      toast(t("marketing.imagenPesada", { kb, max: MAX_IMAGEN_KB }), "error");
-      return;
-    }
-    try {
-      const url = await leerDataUrl(f);
-      setImagenes((l) => (l.length >= MAX_IMAGENES ? l : [...l, { nombre: f.name, kb, url }]));
-    } catch {
-      toast(t("imagen.errSubida"), "error");
-    }
-  };
-
-  const vistaPrevia = (texto: string) =>
-    texto
-      .replace(/\{\{\s*nombre\s*\}\}/g, "Ana")
-      .replace(/\{\{\s*negocio\s*\}\}/g, negocio)
-      .replace(/\{\{\s*enlace_reserva\s*\}\}/g, "https://bookmy.es");
 
   const destinatarios = filtro ? (canal === "EMAIL" ? filtro.conEmail : filtro.conTelefono) : 0;
 
@@ -451,7 +482,14 @@ function AsistenteCampana({
                 <Field label={t("marketing.plantilla")} htmlFor="mc-plantilla">
                   <select id="mc-plantilla" className={styles.select} value={plantilla} onChange={(e) => e.target.value && usarPlantilla(e.target.value)}>
                     <option value="">{t("marketing.plantillaElige")}</option>
-                    {PLANTILLAS.map((p) => <option key={p.id} value={p.id}>{t(`marketing.plantilla_${p.id}`)}</option>)}
+                    {guardadas.length > 0 && (
+                      <optgroup label={t("plantillas.misPlantillas")}>
+                        {guardadas.map((p) => <option key={p.id} value={`g:${p.id}`}>{p.nombre}</option>)}
+                      </optgroup>
+                    )}
+                    <optgroup label={t("plantillas.ejemplos")}>
+                      {PLANTILLAS.map((p) => <option key={p.id} value={`e:${p.id}`}>{t(`marketing.plantilla_${p.id}`)}</option>)}
+                    </optgroup>
                   </select>
                 </Field>
                 {canal === "EMAIL" && (
@@ -467,7 +505,7 @@ function AsistenteCampana({
                     onCambio={setMensaje}
                     placeholder={t("marketing.mensajePh")}
                     conTitulos={canal === "EMAIL"}
-                    onImagen={() => fileRef.current?.click()}
+                    onImagen={() => imagenesRef.current?.abrir()}
                     imagenDeshabilitada={imagenes.length >= MAX_IMAGENES}
                   />
                 </Field>
@@ -480,85 +518,12 @@ function AsistenteCampana({
                 </div>
 
                 {/* Hasta 2 imágenes, con el límite de peso a la vista */}
-                <div className={styles.imagenes}>
-                  <span className={styles.seccionTitulo}><Icon name="image" /> {t("marketing.imagenes")}</span>
-                  <p className={styles.aviso} style={{ marginTop: 0 }}>{t("marketing.imagenesLimite", { n: MAX_IMAGENES, kb: MAX_IMAGEN_KB })}</p>
-                  <div className={styles.imagenesFila}>
-                    {imagenes.map((img, i) => (
-                      <div key={i} className={styles.imagenItem}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={img.url} alt={img.nombre} />
-                        <span>{img.kb} KB</span>
-                        <button
-                          type="button"
-                          className={styles.imagenQuitar}
-                          aria-label={t("marketing.quitarImagen", { nombre: img.nombre })}
-                          onClick={() => setImagenes((l) => l.filter((_, j) => j !== i))}
-                        >
-                          <Icon name="x" />
-                        </button>
-                      </div>
-                    ))}
-                    {imagenes.length < MAX_IMAGENES && (
-                      <label className={styles.imagenAnadir} onClick={(e) => { e.preventDefault(); fileRef.current?.click(); }}>
-                        <Icon name="plus" />
-                        <span>{t("marketing.anadirImagen")}</span>
-                      </label>
-                    )}
-                    {/* Un solo selector de archivo: lo usan este botón y el de la barra del editor */}
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept={TIPOS_IMAGEN.join(",")}
-                      hidden
-                      onChange={(e) => { void anadirImagen(e.target.files?.[0]); e.target.value = ""; }}
-                    />
-                  </div>
-                </div>
+                <ImagenesAdjuntas ref={imagenesRef} imagenes={imagenes} onChange={setImagenes} />
               </div>
 
               <div>
                 <span className={styles.seccionTitulo}>{t("marketing.vistaPrevia")}</span>
-                {canal === "WHATSAPP" ? (
-                  <div className={styles.wa}>
-                    <div className={styles.waCab}>
-                      <span className={styles.waAvatar}>{negocio.charAt(0).toUpperCase()}</span>
-                      {negocio}
-                    </div>
-                    <div className={styles.waCuerpo}>
-                      {imagenes.map((img, i) => (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img key={i} src={img.url} alt="" className={styles.waImagen} />
-                      ))}
-                      <div className={styles.waBurbuja}>
-                        {mensaje
-                          ? <span dangerouslySetInnerHTML={{ __html: aHtmlWhatsapp(vistaPrevia(mensaje)) }} />
-                          : t("marketing.mensajePh")}
-                        <span className={styles.waHora}>10:24 ✓✓</span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={styles.mail}>
-                    {/* Igual que el correo que llega: remitente, asunto, texto con formato,
-                        las imágenes debajo y el botón de reservar */}
-                    <div className={styles.mailRemitente}>
-                      <span className={styles.mailAvatar}>{negocio.charAt(0).toUpperCase()}</span>
-                      <b>{negocio}</b>
-                    </div>
-                    <div className={styles.mailCuerpo}>
-                      <h4 className={styles.mailAsunto}>{vistaPrevia(asunto) || t("marketing.asunto")}</h4>
-                      {mensaje
-                        ? <div className={styles.mailTexto} dangerouslySetInnerHTML={{ __html: aHtml(vistaPrevia(mensaje)) }} />
-                        : <p className={styles.mailVacio}>{t("marketing.mensajePh")}</p>}
-                      {imagenes.map((img, i) => (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img key={i} src={img.url} alt={img.nombre} className={styles.mailImagen} />
-                      ))}
-                      <span className={styles.mailBoton}>{t("marketing.reservarBoton")} →</span>
-                    </div>
-                  </div>
-                )}
+                <VistaPreviaMensaje canal={canal} negocio={negocio} asunto={asunto} mensaje={mensaje} imagenes={imagenes} />
               </div>
             </div>
           </div>
@@ -612,6 +577,11 @@ function AsistenteCampana({
             ← {paso === 1 ? t("common.cancel") : t("marketing.volver")}
           </Button>
           <span className={styles.espacio} />
+          {paso === 2 && (
+            <Button variant="ghost" onClick={() => setNombrePlantilla(nombre.trim())} disabled={enviando}>
+              <Icon name="paperclip" /> {t("plantillas.guardarComo")}
+            </Button>
+          )}
           {paso >= 2 && (
             <Button variant="ghost" onClick={() => void guardar(true)} disabled={enviando}>
               <Icon name="fileText" /> {t("marketing.guardarBorrador")}
@@ -658,11 +628,20 @@ function AsistenteCampana({
         <section className={styles.lado}>
           <h3 className={styles.ladoTitulo}><Icon name="fileText" /> {t("marketing.plantillasTitulo")}</h3>
           <div className={styles.plantillas}>
+            {guardadas.map((p) => (
+              <div key={`g${p.id}`} className={`${styles.plantilla} ${plantilla === `g:${p.id}` ? styles.plantillaOn : ""}`}>
+                <Icon name={p.canal === "WHATSAPP" ? "message" : "mail"} />
+                <span>{p.nombre}</span>
+                <Button size="sm" variant="ghost" onClick={() => { usarPlantilla(`g:${p.id}`); if (paso < 2 && filtro) setPaso(2); }}>
+                  {t("marketing.usar")}
+                </Button>
+              </div>
+            ))}
             {PLANTILLAS.map((p) => (
-              <div key={p.id} className={`${styles.plantilla} ${plantilla === p.id ? styles.plantillaOn : ""}`}>
+              <div key={p.id} className={`${styles.plantilla} ${plantilla === `e:${p.id}` ? styles.plantillaOn : ""}`}>
                 <Icon name={p.icono} />
                 <span>{t(`marketing.plantilla_${p.id}`)}</span>
-                <Button size="sm" variant="ghost" onClick={() => { usarPlantilla(p.id); if (paso < 2 && filtro) setPaso(2); }}>
+                <Button size="sm" variant="ghost" onClick={() => { usarPlantilla(`e:${p.id}`); if (paso < 2 && filtro) setPaso(2); }}>
                   {t("marketing.usar")}
                 </Button>
               </div>
@@ -670,6 +649,28 @@ function AsistenteCampana({
           </div>
         </section>
       </div>
+
+      <Modal open={nombrePlantilla !== null} onClose={() => !guardandoPlantilla && setNombrePlantilla(null)}>
+        <ModalTitle>{t("plantillas.guardarComo")}</ModalTitle>
+        <Field label={t("plantillas.nombre")} htmlFor="mc-nombre-plantilla">
+          <input
+            id="mc-nombre-plantilla"
+            className={styles.input}
+            value={nombrePlantilla ?? ""}
+            maxLength={120}
+            placeholder={t("plantillas.nombrePh")}
+            autoFocus
+            onChange={(e) => setNombrePlantilla(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void guardarComoPlantilla(); }}
+          />
+        </Field>
+        <ModalActions>
+          <Button variant="ghost" onClick={() => setNombrePlantilla(null)} disabled={guardandoPlantilla}>{t("common.cancel")}</Button>
+          <Button onClick={() => void guardarComoPlantilla()} disabled={guardandoPlantilla}>
+            <Icon name="check" /> {guardandoPlantilla ? t("plantillas.guardando") : t("plantillas.guardar")}
+          </Button>
+        </ModalActions>
+      </Modal>
 
       <FiltroBuilder
         abierto={creandoFiltro}

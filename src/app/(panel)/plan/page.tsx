@@ -19,6 +19,7 @@ import { useSession } from "@/context/SessionContext";
 import { useUi } from "@/context/UiContext";
 import { useI18n } from "@/i18n";
 import { usePlan } from "@/components/plan/usePlan";
+import ProVenceBanner from "@/components/plan/ProVenceBanner";
 import Panel, { PanelHead } from "@/components/ui/Panel";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -124,6 +125,9 @@ export default function PlanPage() {
   return (
     <Panel>
       <PanelHead title={t("plan.panelTitle")} sub={t("plan.panelSub")} />
+
+      {/* «Tu plan Pro vence en X días» + «Actualiza tu pago ahora» (solo si toca) */}
+      <ProVenceBanner fijo />
 
       {/* Estado de hoy, antes que la comparativa: es lo que vienen a mirar */}
       {/* Pagar o renovar la membresía online */}
