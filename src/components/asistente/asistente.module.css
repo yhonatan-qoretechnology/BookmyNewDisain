@@ -4,6 +4,17 @@
    de marca que elija cada negocio salen solos.
 ============================================================ */
 
+/* Texto con 4.5:1 en claro y en oscuro (MASTER, «Reglas de interfaz»).
+   Sale de los tokens, nada a pelo:
+   · --as-mudo: --slate-500 da 4.3:1 sobre blanco. Con un 20 % del texto
+     principal llega a 5.5:1 (en oscuro se aclara: 7.5:1).
+   · --as-rojo: --red da 3.76:1 sobre blanco. Mezclado con el texto
+     principal pasa de 5.5:1 en los dos temas. */
+.chat, .transcripcion {
+  --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+}
+
 /* ── Marco del chat ─────────────────────────────────────────── */
 .chat {
   display: flex;
@@ -17,6 +28,9 @@
   overflow: hidden;
 }
 
+/* Cabecera: avatar · nombre (y debajo el estado y «Modo prueba») · ↻.
+   La píldora va con el estado y no en la fila del nombre: a 375 px no
+   cabían los tres y el nombre quedaba debajo de la píldora. */
 .cabecera {
   display: flex;
   align-items: center;
@@ -33,22 +47,31 @@
   background: radial-gradient(circle at 35% 30%, var(--teal-400), var(--teal-600) 70%);
   box-shadow: 0 0 0 4px var(--teal-50);
 }
-.identidad { flex: 1; min-width: 0; }
-.identidad b { display: block; font-size: 14px; color: var(--navy-900); }
+.identidad { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.identidad b { display: block; font-size: 14px; color: var(--navy-900); overflow-wrap: anywhere; }
+.lineaEstado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .estado {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 12px;
-  color: var(--slate-500);
+  color: var(--as-mudo);
 }
+.estado svg { width: 13px; height: 13px; flex: none; }
+/* Cada situación con su forma y su color, no solo el color:
+   en línea = punto verde lleno; apagado = aro ámbar;
+   sin proveedor = llave roja; solo clientes = aro gris. */
 .punto {
-  width: 7px;
-  height: 7px;
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--green);
 }
-.puntoApagado { background: var(--amber); }
+.estadoApagado .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--amber); }
+.estadoSoloClientes .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--slate-500); }
+.estadoSinProveedor { color: var(--as-rojo); font-weight: 700; }
 .pildoraPrueba {
   flex: none;
   font-size: 11.5px;
@@ -126,7 +149,7 @@
 
 .herramientas {
   font-size: 11.5px;
-  color: var(--slate-500);
+  color: var(--as-mudo);
   padding-left: 4px;
 }
 
@@ -201,8 +224,8 @@
 .tarjetaOk .tarjetaTitulo svg { color: var(--green); }
 .capital { display: inline-block; }
 .capital::first-letter { text-transform: uppercase; }
-.mudo { color: var(--slate-500); font-weight: 400; }
-.dato { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--slate-500); font-size: 12.5px; }
+.mudo { color: var(--as-mudo); font-weight: 400; }
+.dato { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--as-mudo); font-size: 12.5px; }
 
 .etiqueta {
   display: inline-flex;
@@ -237,9 +260,9 @@
 .opcion:disabled { cursor: default; }
 .opcionTexto { display: flex; flex-direction: column; min-width: 0; }
 .opcionTexto b { font-size: 13px; }
-.opcionTexto span { font-size: 12px; color: var(--slate-500); }
+.opcionTexto span { font-size: 12px; color: var(--as-mudo); }
 .opcionPrecio { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
-.opcionPrecio span { font-size: 11.5px; color: var(--slate-500); }
+.opcionPrecio span { font-size: 11.5px; color: var(--as-mudo); }
 .valoracion {
   display: inline-flex;
   align-items: center;
@@ -250,6 +273,9 @@
 }
 .valoracion svg { width: 12px; height: 12px; color: var(--amber); fill: currentColor; }
 
+/* Fondo de marca mezclado con la superficie y no --teal-50: con la
+   marca QORE en oscuro, --teal-50 es un lila claro y el texto claro
+   encima no se leía (1:1). */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
   display: inline-flex;
@@ -260,14 +286,14 @@
   padding: 7px 14px;
   border-radius: 14px;
   border: 1.5px solid color-mix(in oklab, var(--accent) 45%, var(--border));
-  background: var(--teal-50);
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
   color: var(--navy-900);
   font: inherit;
   cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
 .chip b { font-size: 14px; font-variant-numeric: tabular-nums; }
-.chip span { font-size: 11.5px; color: var(--slate-500); }
+.chip span { font-size: 11.5px; color: var(--as-mudo); }
 .chip:hover:not(:disabled) { border-color: var(--accent); }
 .chip:disabled { cursor: default; opacity: .8; }
 
@@ -283,7 +309,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.sugerencia:hover { border-color: var(--accent); background: var(--teal-50); }
+.sugerencia:hover { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
 
 .extra { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 
@@ -351,7 +377,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 16px;
   border-radius: var(--radius-pill);
   font: inherit;
@@ -364,8 +390,10 @@
 .botonPrincipal svg { width: 15px; height: 15px; }
 .botonSecundario { background: transparent; color: var(--navy-900); border-color: var(--border); }
 .botonSecundario:hover { border-color: var(--slate-300); }
-.botonPeligro { background: var(--red); color: #fff; }
-.botonMini { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--red); border-color: color-mix(in oklab, var(--red) 40%, var(--border)); }
+/* Rojo oscurecido: el blanco sobre --red se quedaba en 3.76:1; así, 5.2:1.
+   #101a24 a pelo, como pide MASTER para un oscuro que no cambie con el tema. */
+.botonPeligro { background: color-mix(in srgb, var(--red) 80%, #101a24); color: #fff; }
+.botonMini { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--as-rojo); border-color: color-mix(in oklab, var(--red) 40%, var(--border)); }
 .botonPrincipal:hover, .botonPeligro:hover { opacity: .9; }
 
 .accion { display: flex; flex-direction: column; gap: 4px; }
@@ -383,6 +411,14 @@
 }
 .botonFalso svg { width: 14px; height: 14px; transform: rotate(-90deg); }
 
+/* Texto de marca en oscuro: con QORE, --teal-700 es un violeta oscuro
+   y sobre el fondo oscuro se quedaba en 2.7:1. Aclarado, pasa de 5:1. */
+:global([data-theme="dark"]) .etiqueta,
+:global([data-theme="dark"]) .hora,
+:global([data-theme="dark"]) .botonFalso {
+  color: color-mix(in srgb, var(--teal-700) 60%, var(--navy-900));
+}
+
 /* Foco visible en todo lo que se pulsa */
 .opcion:focus-visible, .chip:focus-visible, .sugerencia:focus-visible, .enviar:focus-visible,
 .botonPrincipal:focus-visible, .botonSecundario:focus-visible, .botonPeligro:focus-visible, .botonMini:focus-visible {
@@ -390,12 +426,16 @@
   outline-offset: 2px;
 }
 
+/* Área táctil de 44 px en pantallas táctiles (MASTER). El ↻ de la
+   cabecera es un IconButton, que en táctil se queda en 40 px. */
 @media (hover: none) {
   .botonMini, .sugerencia { min-height: 44px; }
+  .cabecera .reiniciar { width: 44px; height: 44px; }
 }
 
 @media (max-width: 600px) {
   .chat { height: 560px; border-radius: var(--r-lg); }
+  .cabecera { gap: 10px; padding: 12px; }
   .fila { max-width: 94%; }
   .tarjeta { min-width: 0; }
 }
@@ -409,4 +449,4 @@
   flex-direction: column;
   gap: 10px;
 }
-.metaMensaje { font-size: 11px; color: var(--slate-500); }
+.metaMensaje { font-size: 11px; color: var(--as-mudo); }

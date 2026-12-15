@@ -64,7 +64,9 @@ export default function MensajesAsistente({
               <span className={styles.metaMensaje}>
                 {hora(m.createdAt)}
                 {m.error ? ` · ${t("asistente.errorModelo")}` : ""}
-                {m.tokensEntrada ? ` · ${numero.format(m.tokensEntrada)} + ${numero.format(m.tokensSalida ?? 0)} tokens` : ""}
+                {m.tokensEntrada
+                  ? ` · ${t("asistente.tokensMensaje", { e: numero.format(m.tokensEntrada), s: numero.format(m.tokensSalida ?? 0) })}`
+                  : ""}
               </span>
             )}
             {detalle && m.herramientas && m.herramientas.length > 0 && (

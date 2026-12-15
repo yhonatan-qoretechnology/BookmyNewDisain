@@ -17,21 +17,22 @@ import styles from "./asistente.module.css";
 
 export type EnviarAccion = (texto: string, accion?: ApiAccionAsistente) => void;
 
-const PANTALLAS: Record<string, string> = {
-  reserva: "reserva",
-  sede: "ficha del negocio",
-  mis_reservas: "mis reservas",
-  perfil: "perfil",
-  notificaciones: "notificaciones",
-  metodos_pago: "métodos de pago",
-};
+/* Pantallas de la app que puede abrir una tarjeta «accion». Su nombre
+   sale del diccionario (asistente.pantallas.*); una que no esté en la
+   lista se enseña tal cual llega. */
+const PANTALLAS = ["reserva", "sede", "mis_reservas", "perfil", "notificaciones", "metodos_pago"];
 
 function Estrellas({ valor }: { valor: number | null }) {
+  const { locale } = useI18n();
   if (valor == null) return null;
+  const texto = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(valor);
   return (
     <span className={styles.valoracion}>
       <Icon name="star" aria-hidden />
-      {valor.toFixed(1).replace(".", ",")}
+      {texto}
     </span>
   );
 }
@@ -326,7 +327,11 @@ export default function TarjetaAsistente({
             {tarjeta.texto}
             <Icon name="chevron" aria-hidden />
           </span>
-          <span className={styles.mudo}>{t("asistente.abreEnApp", { p: PANTALLAS[tarjeta.pantalla] ?? tarjeta.pantalla })}</span>
+          <span className={styles.mudo}>
+            {t("asistente.abreEnApp", {
+              p: PANTALLAS.includes(tarjeta.pantalla) ? t(`asistente.pantallas.${tarjeta.pantalla}`) : tarjeta.pantalla,
+            })}
+          </span>
         </div>
       );
 

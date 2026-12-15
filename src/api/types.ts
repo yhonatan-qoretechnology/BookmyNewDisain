@@ -2011,7 +2011,11 @@ export interface ApiEstadoAsistente {
   nombre: string;
   saludo: string;
   sugerencias: string[];
-  motivo: "apagado" | "sin_proveedor" | null;
+  /** Por qué no está disponible. «solo_clientes»: el rol no es CLIENT ni
+      SUPER_ADMIN (dueños, empleados…); entonces disponible y activo son
+      false, y preferencia, conversacion, conversacion/nueva y chat
+      responden 403. El superadmin no lo recibe: prueba en modo prueba. */
+  motivo: "apagado" | "sin_proveedor" | "solo_clientes" | null;
 }
 
 export type ApiAccionAsistente =
@@ -2019,6 +2023,9 @@ export type ApiAccionAsistente =
   | { tipo: "aceptar_extra"; servicioId: number }
   | { tipo: "rechazar_extra" };
 
+/** Respuesta de POST /asistente-bookmy/chat. Un turno puede tardar
+    hasta ~90 s. Si otro turno de la misma conversación sigue en marcha,
+    responde 409 { message }: se enseña y NO se reenvía solo. */
 export interface ApiRespuestaAsistente {
   conversacionId: string;
   mensaje: ApiMensajeAsistente;
@@ -2044,9 +2051,14 @@ export interface ApiConfigAsistente {
   saludo: string;
   sugerencias: string[];
   indicaciones: string | null;
+  /** 1..1000. Cuenta también los mensajes de prueba del superadmin. */
   topeUsuarioDia: number;
+  /** 1..1 000 000 */
   topeDiario: number;
+  /** 7..3650 */
   diasRetencion: number;
+  /** null o "" = el del servidor. Si no: empieza por letra o número y
+      sigue con hasta 79 letras, números o . _ : / - (sin espacios). */
   modelo: string | null;
   updatedAt: string;
   proveedor: ApiProveedorAsistente;

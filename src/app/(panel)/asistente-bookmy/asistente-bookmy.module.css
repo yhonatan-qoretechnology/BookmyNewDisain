@@ -1,6 +1,16 @@
 /* ============================================================
    Asistente Bookmy (superadmin): configuración + chat de prueba
 ============================================================ */
+
+/* Texto con 4.5:1 en claro y en oscuro, igual que en el chat
+   (components/asistente/asistente.module.css): --slate-500 da 4.3:1
+   sobre blanco y --red, 3.76:1. Mezclados con el texto principal,
+   los dos pasan de 5:1 en los dos temas. */
+.rejilla, .conversaciones, .fallo, .avisoFallo {
+  --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+}
+
 .rejilla {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -21,7 +31,22 @@
 }
 .switchTexto { display: flex; flex-direction: column; gap: 2px; }
 .switchTexto b { font-size: 13.5px; color: var(--navy-900); }
-.switchTexto span { font-size: 12px; color: var(--slate-500); }
+.switchTexto span { font-size: 12px; color: var(--as-mudo); }
+/* El interruptor mide 44×24: la etiqueta que lo envuelve da los 44×44
+   de toque (al pulsarla, se pulsa la casilla de dentro). */
+.zonaSwitch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+/* Mientras se guarda: se ve en pausa y un segundo toque no hace nada.
+   La casilla no se desactiva para que el teclado no pierda el foco. */
+.zonaSwitch[aria-busy="true"] { opacity: .6; cursor: progress; }
+.zonaSwitch[aria-busy="true"] input { cursor: progress; }
 
 /* Estado del proveedor de IA: color y forma (icono), no solo color */
 .proveedor {
@@ -35,7 +60,11 @@
   color: var(--navy-900);
 }
 .proveedor svg { width: 16px; height: 16px; flex: none; }
-.proveedorOk { background: var(--teal-50); }
+/* Un modelo largo y sin espacios (hasta 80 caracteres) no se sale */
+.proveedor span { min-width: 0; overflow-wrap: anywhere; }
+/* Marca mezclada con la superficie y no --teal-50: con QORE en oscuro,
+   --teal-50 es un lila claro y el texto claro encima no se leía. */
+.proveedorOk { background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
 .proveedorOk svg { color: var(--accent); }
 .proveedorMal { background: color-mix(in oklab, var(--amber) 14%, transparent); }
 .proveedorMal svg { color: var(--amber); }
@@ -69,12 +98,26 @@
   border-color: var(--teal-500);
   box-shadow: 0 0 0 3px rgba(var(--marca-glow), .12);
 }
-.ayuda { font-size: 11.5px; line-height: 1.45; color: var(--slate-500); }
+/* Campo que no vale: borde rojo y, debajo, el porqué (color y texto) */
+.campo input[aria-invalid="true"], .campo textarea[aria-invalid="true"] { border-color: var(--as-rojo); }
+.campo input[aria-invalid="true"]:focus, .campo textarea[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent);
+}
+.ayuda { font-size: 11.5px; line-height: 1.45; color: var(--as-mudo); }
+.error { font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--as-rojo); }
 
 .dosColumnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tresColumnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+/* Los tres números: cada campo ocupa tres filas (etiqueta, casilla y
+   error) y las comparte con sus vecinos (subgrid). Así las casillas
+   quedan a la misma altura aunque una etiqueta ocupe dos líneas o un
+   campo enseñe su error. */
+.tresColumnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+.tresColumnas .campo { grid-row: span 3; display: grid; grid-template-rows: subgrid; }
+.tresColumnas .campo label { align-self: end; }
 @media (max-width: 720px) {
   .dosColumnas, .tresColumnas { grid-template-columns: minmax(0, 1fr); }
+  .tresColumnas { gap: 14px; }
+  .tresColumnas .campo { grid-row: auto; display: flex; }
 }
 
 .subtitulo {
@@ -83,10 +126,12 @@
   font-weight: 800;
   letter-spacing: .04em;
   text-transform: uppercase;
-  color: var(--slate-500);
+  color: var(--as-mudo);
 }
 
-.mudo { font-size: 12px; color: var(--slate-500); }
+.filaGuardar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+
+.mudo { font-size: 12px; color: var(--as-mudo); }
 .usuario {
   display: flex;
   flex-direction: column;
@@ -101,6 +146,43 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--slate-500);
+  color: var(--as-mudo);
 }
 @media (max-width: 720px) { .ultimo { max-width: none; white-space: normal; } }
+
+/* ── Si el API falla ────────────────────────────────────────── */
+/* Sin la configuración no hay página: se explica qué pasa y se ofrece
+   reintentar (antes la pantalla se quedaba en blanco). */
+.fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 12px 24px;
+  text-align: center;
+}
+.fallo > svg { width: 40px; height: 40px; color: var(--as-mudo); }
+.falloTitulo { font-size: 16px; font-weight: 800; color: var(--navy-900); letter-spacing: -.01em; }
+.falloTexto { max-width: 56ch; font-size: 13.5px; line-height: 1.55; color: var(--as-mudo); }
+.fallo button { margin-top: 6px; }
+
+/* Falla una parte (cifras o conversaciones): aviso en su sitio, con
+   «Reintentar». Texto principal y un icono rojo: color y forma. */
+.avisoFallo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-900);
+  background: color-mix(in srgb, var(--red) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border));
+}
+.avisoFallo > span { display: inline-flex; align-items: center; gap: 8px; }
+/* Solo el icono del aviso; el del botón «Reintentar» queda como está */
+.avisoFallo > span > svg { width: 16px; height: 16px; flex: none; color: var(--as-rojo); }

@@ -1,11 +1,7 @@
-/* Skeleton del Asistente Bookmy: KPIs + configuración y chat */
-import { SkeletonPage, SkPanel, SkSwitchRows, SkCards } from "@/components/ui/Skeleton";
+/* Skeleton del Asistente Bookmy: el mismo que enseña la página mientras
+   llega la configuración, para que al cargar no se mueva nada. */
+import Esqueleto from "./Esqueleto";
 
 export default function Loading() {
-  return (
-    <SkeletonPage>
-      <SkPanel><SkCards count={4} /></SkPanel>
-      <SkPanel><SkSwitchRows rows={4} /></SkPanel>
-    </SkeletonPage>
-  );
+  return <Esqueleto />;
 }
