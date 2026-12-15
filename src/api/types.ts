@@ -2065,7 +2065,8 @@ export interface ApiResumenAsistente {
   importes: { moneda: string; total: number }[];
   tokens: { entrada: number; salida: number };
   errores: number;
-  usuariosConAsistenteApagado: number;
+  /** usuarios que lo activaron en su app (viene apagado) */
+  usuariosConAsistenteActivo: number;
   recordatorios: Record<string, number>;
   hoy: { mensajes: number; tope: number };
   serie: { dia: string; mensajes: number; reservas: number }[];

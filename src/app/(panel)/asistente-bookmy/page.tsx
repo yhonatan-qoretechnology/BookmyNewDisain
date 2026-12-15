@@ -222,8 +222,14 @@ export default function AsistenteBookmyPage() {
             <span className={styles.switchTexto}>
               <b>{t("asistente.activo")}</b>
               <span>{t("asistente.activoSub")}</span>
-              {resumen && resumen.usuariosConAsistenteApagado > 0 && (
-                <span>{t("asistente.apagadosPorUsuarios", { n: resumen.usuariosConAsistenteApagado })}</span>
+              {resumen && (
+                <span>
+                  {resumen.usuariosConAsistenteActivo === 0
+                    ? t("asistente.activadosNinguno")
+                    : resumen.usuariosConAsistenteActivo === 1
+                      ? t("asistente.activadosUno")
+                      : t("asistente.activadosPorUsuarios", { n: resumen.usuariosConAsistenteActivo })}
+                </span>
               )}
             </span>
             <Switch
