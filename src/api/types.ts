@@ -1940,3 +1940,169 @@ export interface DocumentoDatosDto {
   venceEl?: string | null;
   etiquetas?: string[];
 }
+
+/* ── Asistente Bookmy (src/asistente-bookmy en el backend) ─────────
+   Espejo de asistente-bookmy.tipos.ts. Las TARJETAS son lo que se
+   pinta debajo de cada mensaje del asistente. */
+export type ApiTarjetaAsistente =
+  | { tipo: "cliente"; visitas: number; texto: string }
+  | {
+      tipo: "opciones";
+      titulo: string;
+      opciones: {
+        ref: string; sedeId: number; sede: string; empresa: string | null; direccion: string | null;
+        distancia: string | null; servicioId: number; servicio: string; precio: string; duracion: string;
+        imagen: string | null; valoracion: number | null;
+      }[];
+    }
+  | {
+      tipo: "sede";
+      sedeId: number; nombre: string; empresa: string | null; direccion: string | null; imagen: string | null;
+      valoracion: number | null; horario: string;
+      servicios: { servicioId: number; nombre: string; precio: string; duracion: string }[];
+    }
+  | {
+      tipo: "huecos";
+      titulo: string; fecha: string; sede: string; servicio: string;
+      huecos: { ref: string; hora: string; profesional: string; texto: string }[];
+    }
+  | {
+      tipo: "extra";
+      servicioId: number; servicio: string; precio: string; duracion: string;
+      motivo: "historial" | "combinado" | "similar"; etiqueta: string;
+    }
+  | {
+      tipo: "resumen";
+      propuesta: string; sede: string; direccion: string | null; fecha: string;
+      lineas: { servicio: string; profesional: string; hora: string; precio: string }[];
+      total: string; pago: string; prueba: boolean;
+    }
+  | {
+      tipo: "confirmada";
+      citas: { id: number | null; servicio: string; profesional: string; hora: string }[];
+      sede: string; direccion: string | null; fecha: string; total: string; pago: string;
+      recordatorio: string | null; prueba: boolean; avisos: string[];
+    }
+  | {
+      tipo: "cancelacion";
+      propuesta: string;
+      cita: { servicio: string; sede: string; fecha: string; hora: string; profesional: string };
+      prueba: boolean;
+    }
+  | { tipo: "cancelada"; cita: { servicio: string; sede: string; fecha: string; hora: string }; prueba: boolean }
+  | {
+      tipo: "citas";
+      citas: { ref: string; id: number; servicio: string; sede: string; fecha: string; hora: string; profesional: string; estado: string }[];
+    }
+  | { tipo: "accion"; texto: string; pantalla: string; params: Record<string, string | number> }
+  | { tipo: "aviso"; texto: string };
+
+export interface ApiMensajeAsistente {
+  id: number;
+  rol: "user" | "assistant";
+  texto: string | null;
+  tarjetas: ApiTarjetaAsistente[];
+  createdAt: string;
+}
+
+export interface ApiEstadoAsistente {
+  disponible: boolean;
+  activo: boolean;
+  nombre: string;
+  saludo: string;
+  sugerencias: string[];
+  motivo: "apagado" | "sin_proveedor" | null;
+}
+
+export type ApiAccionAsistente =
+  | { tipo: "elegir_hueco" | "elegir_opcion" | "confirmar" | "cancelar_cita"; ref: string }
+  | { tipo: "aceptar_extra"; servicioId: number }
+  | { tipo: "rechazar_extra" };
+
+export interface ApiRespuestaAsistente {
+  conversacionId: string;
+  mensaje: ApiMensajeAsistente;
+  modoPrueba: boolean;
+  restantesHoy: number | null;
+}
+
+export interface ApiConversacionActualAsistente {
+  conversacionId: string | null;
+  mensajes: ApiMensajeAsistente[];
+  modoPrueba: boolean;
+}
+
+export interface ApiProveedorAsistente {
+  nombre: "anthropic" | "openai" | null;
+  modelo: string | null;
+  claveConfigurada: boolean;
+}
+
+export interface ApiConfigAsistente {
+  activo: boolean;
+  nombre: string;
+  saludo: string;
+  sugerencias: string[];
+  indicaciones: string | null;
+  topeUsuarioDia: number;
+  topeDiario: number;
+  diasRetencion: number;
+  modelo: string | null;
+  updatedAt: string;
+  proveedor: ApiProveedorAsistente;
+}
+
+export type ConfigAsistenteDto = Partial<Omit<ApiConfigAsistente, "updatedAt" | "proveedor">>;
+
+export interface ApiResumenAsistente {
+  periodoDias: number;
+  conversaciones: number;
+  mensajes: number;
+  usuarios: number;
+  reservas: number;
+  extras: number;
+  conversion: number;
+  importes: { moneda: string; total: number }[];
+  tokens: { entrada: number; salida: number };
+  errores: number;
+  usuariosConAsistenteApagado: number;
+  recordatorios: Record<string, number>;
+  hoy: { mensajes: number; tope: number };
+  serie: { dia: string; mensajes: number; reservas: number }[];
+  proveedor: ApiProveedorAsistente;
+}
+
+export interface ApiConversacionAsistenteFila {
+  id: string;
+  canal: "APP" | "PRUEBA";
+  turnos: number;
+  reservas: number;
+  createdAt: string;
+  updatedAt: string;
+  usuario: { id: number; email: string; nombre: string | null };
+  ultimo: { rol: string; texto: string | null; error: boolean } | null;
+}
+
+export interface ApiConversacionesAsistente {
+  total: number;
+  pagina: number;
+  limite: number;
+  items: ApiConversacionAsistenteFila[];
+}
+
+export interface ApiConversacionAsistenteDetalle {
+  id: string;
+  canal: "APP" | "PRUEBA";
+  turnos: number;
+  reservas: number;
+  createdAt: string;
+  updatedAt: string;
+  usuario: { id: number; email: string; nombre: string | null };
+  mensajes: (ApiMensajeAsistente & {
+    herramientas: { herramienta: string; resumen: string }[] | null;
+    modelo: string | null;
+    tokensEntrada: number | null;
+    tokensSalida: number | null;
+    error: boolean;
+  })[];
+}

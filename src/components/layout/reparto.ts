@@ -62,7 +62,7 @@ const REPARTO_POR_ROL: Record<string, { grupos: readonly Grupo[]; pie: readonly 
       { id: "dia", ids: ["dashboard", "reservas", "calendario", "clientes"] },
       { id: "negocios", ids: ["empresas", "administradores", "verificacion", "sedes", "personal", "servicios"] },
       { id: "dinero", ids: ["facturacion", "estadisticas", "contabilidad", "liquidaciones", "membresias", "referidos"] },
-      { id: "plataforma", ids: ["comunicacion", "automatizaciones", "resenas", "stock"] },
+      { id: "plataforma", ids: ["comunicacion", "automatizaciones", "asistente", "resenas", "stock"] },
       { id: "control", ids: ["accesos", "planMonitoreo", "telemetria"] },
     ],
     pie: ["configuracion", "logout"],

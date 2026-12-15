@@ -31,6 +31,7 @@ import type { MetadataRoute } from "next";
 const PANEL = [
   "accesos",
   "administradores",
+  "asistente-bookmy",
   "automatizaciones",
   "ayuda",
   "calendario",

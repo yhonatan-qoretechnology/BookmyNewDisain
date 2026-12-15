@@ -55,6 +55,8 @@ export const ROUTES = {
   planPagar: "/plan/pagar",
   /** Control de membresías (superadmin) */
   membresias: "/membresias",
+  /** Asistente Bookmy: el chatbot de la app — configurar, probar y ver su uso (superadmin) */
+  asistente: "/asistente-bookmy",
   /** Ayuda / Documentación — el botón del menú lateral, para todos los roles */
   ayuda: "/ayuda",
   /** Contabilidad (Bookmy Platino): portada con las secciones del módulo */
@@ -263,6 +265,7 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
     { id: "membresias", label: "Membresías", href: ROUTES.membresias, icon: "crown" },
     { id: "referidos", label: "Referidos", href: ROUTES.referidos, icon: "tag" },
     { id: "automatizaciones", label: "Automatizaciones", href: ROUTES.automatizaciones, icon: "bot" },
+    { id: "asistente", label: "Asistente Bookmy", href: ROUTES.asistente, icon: "chat" },
     { id: "configuracion", label: "Configuración", href: ROUTES.configuracion, icon: "settings" },
     { id: "logout", label: "Cerrar sesión", href: ROUTES.login, icon: "logOut" },
   ],

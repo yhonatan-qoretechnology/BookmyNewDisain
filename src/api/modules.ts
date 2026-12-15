@@ -8,6 +8,8 @@ import { EP } from "./endpoints";
 import { cabecerasRecaptcha } from "@/lib/recaptcha";
 import type {
   ApiCicloPro, ApiMembresiaMia, ApiMembresiasAdmin, ApiPreciosMembresia, ApiSedesPlan,
+  ApiAccionAsistente, ApiConfigAsistente, ApiConversacionActualAsistente, ApiConversacionAsistenteDetalle,
+  ApiConversacionesAsistente, ApiEstadoAsistente, ApiRespuestaAsistente, ApiResumenAsistente, ConfigAsistenteDto,
   ApiCuponCliente, ApiProgramaReferidosCliente, ApiReferidoClienteFicha, ApiReferidosClientes, ApiTipoDescuento, ApiValidacionCupon,
   ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiVistaPreviaFiltro, CampanaClienteDto, CriteriosFiltro,
   ApiAccesosPage, ApiAccesosResumen,
@@ -1152,4 +1154,26 @@ export const DocumentosApi = {
 
   /** El archivo, como blob. */
   archivo: (id: number) => http.download(EP.documentoArchivo(id)),
+};
+
+/* ── Asistente Bookmy ───────────────────────────────────────────
+   El chatbot de la app. Desde el panel solo lo usa el superadmin:
+   para configurarlo, ver su uso y probarlo (en modo prueba, sin
+   crear ni cancelar citas de verdad). */
+export const AsistenteApi = {
+  estado: () => http.get<ApiEstadoAsistente>(EP.asistenteEstado),
+  conversacion: () => http.get<ApiConversacionActualAsistente>(EP.asistenteConversacion),
+  nueva: () => http.post<{ ok: boolean }>(EP.asistenteConversacionNueva, {}),
+  chat: (texto: string, conversacionId?: string | null, accion?: ApiAccionAsistente) =>
+    http.post<ApiRespuestaAsistente>(EP.asistenteChat, {
+      texto,
+      ...(conversacionId ? { conversacionId } : {}),
+      ...(accion ? { accion } : {}),
+    }),
+  config: () => http.get<ApiConfigAsistente>(EP.asistenteAdminConfig),
+  guardarConfig: (dto: ConfigAsistenteDto) => http.put<ApiConfigAsistente>(EP.asistenteAdminConfig, dto),
+  resumen: (dias = 7) => http.get<ApiResumenAsistente>(EP.asistenteAdminResumen + qs({ dias })),
+  conversaciones: (p: { pagina?: number; limite?: number; canal?: "APP" | "PRUEBA" | ""; q?: string }) =>
+    http.get<ApiConversacionesAsistente>(EP.asistenteAdminConversaciones + qs(p)),
+  conversacionDetalle: (id: string) => http.get<ApiConversacionAsistenteDetalle>(EP.asistenteAdminConversacion(id)),
 };

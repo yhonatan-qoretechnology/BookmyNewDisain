@@ -383,4 +383,16 @@ export const EP = {
   notificationsUnreadCount: "/notifications/unread-count",
   notificationRead: (id: number) => `/notifications/${id}/read`,
   notificationsReadAll: "/notifications/read-all",
+
+  /* @Controller('asistente-bookmy') — el chatbot de la app. Todas con JWT;
+     las de /admin, además, SUPER_ADMIN. Quien no es CLIENT (el superadmin
+     desde aquí) habla en modo prueba: no se crean ni cancelan citas. */
+  asistenteEstado: "/asistente-bookmy/estado",
+  asistenteConversacion: "/asistente-bookmy/conversacion",
+  asistenteConversacionNueva: "/asistente-bookmy/conversacion/nueva",
+  asistenteChat: "/asistente-bookmy/chat",
+  asistenteAdminConfig: "/asistente-bookmy/admin/config",
+  asistenteAdminResumen: "/asistente-bookmy/admin/resumen",
+  asistenteAdminConversaciones: "/asistente-bookmy/admin/conversaciones",
+  asistenteAdminConversacion: (id: string) => `/asistente-bookmy/admin/conversaciones/${id}`,
 } as const;
