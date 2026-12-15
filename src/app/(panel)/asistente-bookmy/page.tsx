@@ -14,13 +14,14 @@
 
    El formulario solo se guarda si todo vale (formulario.ts): un
    número vacío ya no se convierte en 1. El interruptor guarda al
-   momento y no toca lo que haya escrito sin guardar.
+   momento y no toca lo que haya escrito sin guardar. Una lectura
+   que llega tarde no pisa lo que ya se guardó.
 ============================================================ */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROUTES } from "@/constants";
 import { AsistenteApi } from "@/api/modules";
-import type { ApiConfigAsistente, ApiConversacionAsistenteDetalle } from "@/api/types";
+import type { ApiConfigAsistente, ApiConversacionAsistenteDetalle, ConfigAsistenteDto } from "@/api/types";
 import { useData } from "@/hooks/useData";
 import { useSession } from "@/context/SessionContext";
 import { useUi } from "@/context/UiContext";
@@ -69,12 +70,16 @@ function AvisoFallo({ texto, onReintentar }: { texto: string; onReintentar: () =
         <Icon name="circle-x" aria-hidden />
         {texto}
       </span>
-      <Button size="sm" variant="ghost" onClick={onReintentar}>
+      <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onReintentar}>
         <Icon name="refresh" /> {t("asistente.reintentar")}
       </Button>
     </div>
   );
 }
+
+/** Subtítulo de PanelHead con el color de marca legible (el suyo,
+    --teal-600, se queda en 3.45:1 sobre blanco). */
+const Sub = ({ children }: { children: React.ReactNode }) => <span className={styles.sub}>{children}</span>;
 
 export default function AsistenteBookmyPage() {
   const router = useRouter();
@@ -96,23 +101,52 @@ export default function AsistenteBookmyPage() {
   const [falloConfig, setFalloConfig] = useState<unknown>(null);
   const [cargandoConfig, setCargandoConfig] = useState(false);
 
+  /* Las respuestas pueden llegar desordenadas. Una lectura que salió
+     antes de que acabara un guardado trae la fila de antes: aplicada,
+     el formulario volvería a los valores viejos y el siguiente
+     «Guardar» desharía el primero. Por eso cada guardado mueve
+     `escrituras` al empezar y al acabar (`guardandoAhora` cuenta los
+     que siguen en marcha), y una lectura se descarta si mientras iba
+     hubo un guardado o salió otra lectura más nueva. */
+  const escrituras = useRef(0);
+  const guardandoAhora = useRef(0);
+  const lecturas = useRef(0);
+
   /** Devuelve el error, si lo hubo. */
   const cargarConfig = useCallback(async (): Promise<unknown> => {
+    const lectura = ++lecturas.current;
+    const marca = escrituras.current;
     setCargandoConfig(true);
     try {
       const c = await AsistenteApi.config();
+      /* Llegó tarde: lo que hay en pantalla ya es más nuevo */
+      if (lectura !== lecturas.current || marca !== escrituras.current || guardandoAhora.current > 0) return null;
       setConfig(c);
       setFalloConfig(null);
       /* Lo que se haya escrito sin guardar no se toca */
       setEdicion((e) => (e && !mismoFormulario(e.form, e.base) ? e : edicionDe(c)));
       return null;
     } catch (e) {
+      /* Si ya salió otra lectura, el error que cuenta es el de esa */
+      if (lectura !== lecturas.current) return null;
       setFalloConfig(e);
       return e;
     } finally {
-      setCargandoConfig(false);
+      if (lectura === lecturas.current) setCargandoConfig(false);
     }
   }, []);
+
+  /** El PUT de la configuración, avisando a las lecturas de que hubo un guardado. */
+  const guardarEnServidor = async (dto: ConfigAsistenteDto) => {
+    escrituras.current++;
+    guardandoAhora.current++;
+    try {
+      return await AsistenteApi.guardarConfig(dto);
+    } finally {
+      guardandoAhora.current--;
+      escrituras.current++;
+    }
+  };
 
   useEffect(() => {
     if (esSuper) void cargarConfig();
@@ -182,13 +216,19 @@ export default function AsistenteBookmyPage() {
 
   /* El interruptor guarda al momento y SOLO cambia `activo`: lo escrito
      en el formulario sin guardar se queda como está. Se mueve en el acto
-     y vuelve atrás si el servidor no lo acepta. */
+     y vuelve atrás si el servidor no lo acepta. `activo` es cosa suya:
+     mientras guarda, otro toque no hace nada, y el formulario sabe por
+     `toquesActivo` si lo movió mientras se guardaba lo demás. */
+  const activoGuardando = useRef(false);
+  const toquesActivo = useRef(0);
   const cambiarActivo = async (activo: boolean) => {
-    if (!config || guardandoActivo) return;
+    if (!config || activoGuardando.current) return;
+    activoGuardando.current = true;
+    toquesActivo.current++;
     setGuardandoActivo(true);
     setConfig((c) => (c ? { ...c, activo } : c));
     try {
-      const r = await AsistenteApi.guardarConfig({ activo });
+      const r = await guardarEnServidor({ activo });
       setConfig((c) => (c ? { ...c, activo: r.activo, updatedAt: r.updatedAt } : r));
       toast(t(r.activo ? "asistente.encendidoAviso" : "asistente.apagadoAviso"), "success");
       void recargarEstado();
@@ -196,6 +236,8 @@ export default function AsistenteBookmyPage() {
       setConfig((c) => (c ? { ...c, activo: !activo } : c));
       toast(textoDeError(e, t), "error");
     } finally {
+      activoGuardando.current = false;
+      toquesActivo.current++;
       setGuardandoActivo(false);
     }
   };
@@ -209,10 +251,15 @@ export default function AsistenteBookmyPage() {
     const enviado = edicion.form;
     const dto = aConfigDto(enviado);
     if (!dto) return; /* el botón ya está desactivado: nada que mandar */
+    const toques = toquesActivo.current;
     setGuardandoForm(true);
     try {
-      const r = await AsistenteApi.guardarConfig(dto);
-      setConfig(r);
+      const r = await guardarEnServidor(dto);
+      /* Este PUT no lleva `activo`. Si el interruptor se tocó mientras
+         iba, la fila que vuelve puede traer su valor de antes: manda el
+         del interruptor. */
+      const conservarActivo = activoGuardando.current || toquesActivo.current !== toques;
+      setConfig((c) => (c && conservarActivo ? { ...r, activo: c.activo } : r));
       /* Si se siguió escribiendo mientras se guardaba, eso se conserva */
       setEdicion((e) => (e && e.form !== enviado ? { form: e.form, base: aFormulario(r) } : edicionDe(r)));
       toast(t("asistente.guardado"), "success");
@@ -242,16 +289,18 @@ export default function AsistenteBookmyPage() {
     if (falloConfig && !cargandoConfig) {
       const { titulo, texto } = falloDeCarga(falloConfig, t);
       return (
-        <Panel>
-          <div className={styles.fallo} role="alert">
-            <Icon name="bot" strokeWidth={1.5} aria-hidden />
-            <h2 className={styles.falloTitulo}>{titulo}</h2>
-            <p className={styles.falloTexto}>{texto}</p>
-            <Button onClick={reintentar}>
-              <Icon name="refresh" /> {t("asistente.reintentar")}
-            </Button>
-          </div>
-        </Panel>
+        <div className={styles.pagina}>
+          <Panel>
+            <div className={styles.fallo} role="alert">
+              <Icon name="bot" strokeWidth={1.5} aria-hidden />
+              <h2 className={styles.falloTitulo}>{titulo}</h2>
+              <p className={styles.falloTexto}>{texto}</p>
+              <Button onClick={reintentar}>
+                <Icon name="refresh" /> {t("asistente.reintentar")}
+              </Button>
+            </div>
+          </Panel>
+        </div>
       );
     }
     return <Esqueleto />;
@@ -275,52 +324,54 @@ export default function AsistenteBookmyPage() {
   const nombreProveedor = proveedor.nombre === "anthropic" ? "Anthropic" : proveedor.nombre === "openai" ? "OpenAI" : null;
 
   return (
-    <>
+    <div className={styles.pagina}>
       {errorResumen && <AvisoFallo texto={t("asistente.falloResumen")} onReintentar={() => void recargarResumen()} />}
       {!(errorResumen && !resumen) && (
-        <StatGrid>
-          <StatCard
-            color="teal"
-            icon={<Icon name="chat" />}
-            label={t("asistente.conversaciones")}
-            count={resumen?.conversaciones ?? 0}
-            footer={`${cuenta(resumen?.periodoDias ?? 7, "asistente.periodo")} · ${cuenta(resumen?.usuarios ?? 0, "asistente.usuarios")}`}
-          />
-          <StatCard
-            color="green"
-            icon={<Icon name="calendar-check" />}
-            label={t("asistente.reservas")}
-            count={resumen?.reservas ?? 0}
-            footer={`${t("asistente.conversion", { n: numero.format(resumen?.conversion ?? 0) })} · ${cuenta(resumen?.extras ?? 0, "asistente.extras")}`}
-          />
-          <StatCard
-            color="blue"
-            icon={<Icon name="message" />}
-            label={t("asistente.mensajesHoy")}
-            count={resumen?.hoy.mensajes ?? 0}
-            footer={t("asistente.deTope", { n: numero.format(resumen?.hoy.tope ?? config.topeDiario) })}
-          />
-          <StatCard
-            color="purple"
-            icon={<Icon name="bot" />}
-            label={t("asistente.tokens")}
-            value={numero.format((resumen?.tokens.entrada ?? 0) + (resumen?.tokens.salida ?? 0))}
-            footer={
-              resumen?.errores
-                ? cuenta(resumen.errores, "asistente.errores")
-                : t("asistente.tokensDetalle", { e: numero.format(resumen?.tokens.entrada ?? 0), s: numero.format(resumen?.tokens.salida ?? 0) })
-            }
-          />
-        </StatGrid>
+        <div className={styles.cifras}>
+          <StatGrid>
+            <StatCard
+              color="teal"
+              icon={<Icon name="chat" />}
+              label={t("asistente.conversaciones")}
+              count={resumen?.conversaciones ?? 0}
+              footer={`${cuenta(resumen?.periodoDias ?? 7, "asistente.periodo")} · ${cuenta(resumen?.usuarios ?? 0, "asistente.usuarios")}`}
+            />
+            <StatCard
+              color="green"
+              icon={<Icon name="calendar-check" />}
+              label={t("asistente.reservas")}
+              count={resumen?.reservas ?? 0}
+              footer={`${t("asistente.conversion", { n: numero.format(resumen?.conversion ?? 0) })} · ${cuenta(resumen?.extras ?? 0, "asistente.extras")}`}
+            />
+            <StatCard
+              color="blue"
+              icon={<Icon name="message" />}
+              label={t("asistente.mensajesHoy")}
+              count={resumen?.hoy.mensajes ?? 0}
+              footer={t("asistente.deTope", { n: numero.format(resumen?.hoy.tope ?? config.topeDiario) })}
+            />
+            <StatCard
+              color="purple"
+              icon={<Icon name="bot" />}
+              label={t("asistente.tokens")}
+              value={numero.format((resumen?.tokens.entrada ?? 0) + (resumen?.tokens.salida ?? 0))}
+              footer={
+                resumen?.errores
+                  ? cuenta(resumen.errores, "asistente.errores")
+                  : t("asistente.tokensDetalle", { e: numero.format(resumen?.tokens.entrada ?? 0), s: numero.format(resumen?.tokens.salida ?? 0) })
+              }
+            />
+          </StatGrid>
+        </div>
       )}
 
       <div className={styles.rejilla}>
         <Panel>
           <PanelHead
             title={t("asistente.configTitulo")}
-            sub={t("asistente.configSub")}
+            sub={<Sub>{t("asistente.configSub")}</Sub>}
             right={
-              <Button size="sm" variant="ghost" onClick={() => void actualizar()} disabled={actualizando}>
+              <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={() => void actualizar()} disabled={actualizando}>
                 <Icon name="refresh" /> {t("asistente.actualizar")}
               </Button>
             }
@@ -352,7 +403,10 @@ export default function AsistenteBookmyPage() {
             <span>
               {proveedor.claveConfigurada ? (
                 <>
-                  <b>{t("asistente.proveedor")}</b> {[nombreProveedor, config.modelo || proveedor.modelo].filter(Boolean).join(" · ")}
+                  {/* Sin modelo guardado no se nombra ninguno: proveedor.modelo
+                      no cuenta ASISTENTE_BOOKMY_MODEL, que va antes en el backend. */}
+                  <b>{t("asistente.proveedor")}</b>{" "}
+                  {[nombreProveedor, config.modelo || t("asistente.modeloPorDefecto")].filter(Boolean).join(" · ")}
                 </>
               ) : (
                 <>
@@ -466,7 +520,7 @@ export default function AsistenteBookmyPage() {
                 id="as-mod"
                 value={form.modelo}
                 maxLength={LIMITES.modelo.max}
-                placeholder={proveedor.modelo ?? ""}
+                placeholder={t("asistente.modeloPh")}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -479,7 +533,7 @@ export default function AsistenteBookmyPage() {
                   {t("asistente.errorModeloNombre")}
                 </span>
               )}
-              <span id="as-mod-ayuda" className={styles.ayuda}>{t("asistente.modeloAyuda", { m: proveedor.modelo ?? "—" })}</span>
+              <span id="as-mod-ayuda" className={styles.ayuda}>{t("asistente.modeloAyuda")}</span>
             </div>
             <div className={styles.filaGuardar}>
               <Button onClick={() => void guardarFormulario()} disabled={guardandoForm || hayErrores}>
@@ -493,7 +547,7 @@ export default function AsistenteBookmyPage() {
         </Panel>
 
         <Panel>
-          <PanelHead title={t("asistente.pruebaTitulo")} sub={t("asistente.pruebaSub")} />
+          <PanelHead title={t("asistente.pruebaTitulo")} sub={<Sub>{t("asistente.pruebaSub")}</Sub>} />
           <ChatPrueba
             nombre={estado?.nombre ?? config.nombre}
             saludo={estado?.saludo ?? config.saludo}
@@ -504,7 +558,7 @@ export default function AsistenteBookmyPage() {
       </div>
 
       <Panel className={styles.conversaciones} style={{ marginTop: 20 }}>
-        <PanelHead title={t("asistente.convTitulo")} sub={cuenta(config.diasRetencion, "asistente.convSub")} />
+        <PanelHead title={t("asistente.convTitulo")} sub={<Sub>{cuenta(config.diasRetencion, "asistente.convSub")}</Sub>} />
         <Toolbar>
           <FilterGroup>
             <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
@@ -563,7 +617,7 @@ export default function AsistenteBookmyPage() {
                 <td>{c.reservas > 0 ? <Badge kind="confirmada">{c.reservas}</Badge> : "0"}</td>
                 <td>{fecha(c.updatedAt)}</td>
                 <td>
-                  <Button size="sm" variant="ghost" onClick={() => void abrir(c.id)}>
+                  <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={() => void abrir(c.id)}>
                     {t("asistente.ver")}
                   </Button>
                 </td>
@@ -573,21 +627,23 @@ export default function AsistenteBookmyPage() {
         )}
       </Panel>
 
+      {/* El modal se pinta en <body> (portal), fuera de .pagina: .modal
+          vuelve a poner los colores de la página. */}
       <Modal open={!!detalle} onClose={() => setDetalle(null)} maxWidth={640} contentScroll>
         {detalle && (
-          <>
+          <div className={styles.modal}>
             <ModalTitle>{t("asistente.transcripcion", { u: detalle.usuario.nombre || detalle.usuario.email })}</ModalTitle>
             <div className={chatStyles.transcripcion}>
               <MensajesAsistente mensajes={detalle.mensajes} detalle />
             </div>
             <ModalActions>
-              <Button variant="ghost" onClick={() => setDetalle(null)}>
+              <Button variant="ghost" className={styles.botonSuave} onClick={() => setDetalle(null)}>
                 {t("asistente.cerrar")}
               </Button>
             </ModalActions>
-          </>
+          </div>
         )}
       </Modal>
-    </>
+    </div>
   );
 }

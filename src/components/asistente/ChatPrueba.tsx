@@ -12,6 +12,13 @@
    campo. NUNCA se reenvía solo: un turno puede tardar hasta un
    minuto y medio y, si el anterior sigue en marcha, el backend
    responde 409 («espera y vuelve a enviarlo»).
+
+   Pero un fallo aquí (409, 5xx, sin respuesta) no quiere decir que
+   el servidor no lo tenga: el turno sigue y guarda el mensaje y su
+   respuesta. Por eso, tras el fallo, se relee la conversación (solo
+   leer): si el mensaje ya estaba guardado, el texto no vuelve al
+   campo, para no pagar dos turnos. Y si su respuesta aún no estaba,
+   se relee otra vez al acabar el siguiente envío.
 ============================================================ */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/api/http";
@@ -41,6 +48,15 @@ const SITUACION: Record<SituacionChat, { clave: string; clase: string }> = {
   solo_clientes: { clave: "asistente.soloClientes", clase: styles.estadoSoloClientes },
 };
 
+/** El id más alto de la lista, o `desde` si ninguno lo pasa. Los ids
+    de los mensajes guardados crecen: lo que pase de uno ya visto es nuevo. */
+const idMasAlto = (lista: ApiMensajeAsistente[], desde: number) => lista.reduce((max, m) => (m.id > max ? m.id : max), desde);
+
+/** ¿Pudo llegar al servidor aunque aquí fallara? 409 (otro turno en
+    marcha), 5xx (un proxy que se cansa antes que el turno) o sin
+    respuesta. Un 400, 403 o 429 se rechaza antes de guardar nada. */
+const pudoLlegar = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && (e.status === 409 || e.status >= 500));
+
 export default function ChatPrueba({
   nombre,
   saludo,
@@ -52,7 +68,7 @@ export default function ChatPrueba({
   sugerencias: string[];
   situacion: SituacionChat;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { toast } = useUi();
   const [mensajes, setMensajes] = useState<ApiMensajeAsistente[]>([]);
   const [conversacionId, setConversacionId] = useState<string | null>(null);
@@ -66,12 +82,25 @@ export default function ChatPrueba({
   const lista = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const idTemporal = useRef(-1);
+  /* El id más alto que se ha visto del servidor. */
+  const ultimoId = useRef(0);
+  /* Sube con cada envío y al empezar de cero: una relectura que vuelve
+     cuando ya hay otra cosa en marcha no toca nada. */
+  const generacion = useRef(0);
+  /* Tras un fallo, la respuesta de aquel turno puede no estar aún: se
+     relee la conversación al acabar el siguiente envío. */
+  const releerDespues = useRef(false);
+  /* Si una relectura se pierde (falla, o vuelve cuando ya hay otro
+     envío), aquí pueden faltar mensajes: la siguiente que se complete
+     trae la lista entera del servidor. */
+  const relecturaPerdida = useRef(false);
 
   /* La conversación de prueba que quedó abierta, si la hay. Si llega
      cuando ya se ha escrito algo, no lo pisa. */
   useEffect(() => {
     AsistenteApi.conversacion()
       .then((c) => {
+        ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
         setConversacionId((id) => id ?? c.conversacionId);
         setMensajes((m) => (m.length > 0 ? m : c.mensajes));
         setModoPrueba(c.modoPrueba);
@@ -92,13 +121,57 @@ export default function ChatPrueba({
         return t("asistente.esperar", { n: segundos });
       }
       /* 409: otro turno de esta conversación sigue en marcha. Se enseña
-         lo que diga el servidor y la persona decide cuándo reenviar. */
+         lo que diga el servidor y la persona decide cuándo reenviar. El
+         servidor lo escribe en español: en otro idioma va el nuestro,
+         que dice lo mismo. */
       if (e instanceof ApiError && e.status === 409) {
-        return /^HTTP \d+$/.test(e.message) ? t("asistente.ocupado") : e.message;
+        return locale === "es" && !/^HTTP \d+$/.test(e.message) ? e.message : t("asistente.ocupado");
       }
       return textoDeError(e, t);
     },
-    [t]
+    [locale, t]
+  );
+
+  /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
+     servidor tiene más mensajes de los esperados desde `desde`, o se
+     perdió una relectura anterior, manda lo suyo. Devuelve los mensajes
+     posteriores a `desde`, o null si no se pudo leer o ya no toca (otro
+     envío, o se empezó de cero). */
+  const releer = useCallback(async (gen: number, desde: number, esperados: number) => {
+    const c = await AsistenteApi.conversacion().catch(() => null);
+    if (gen !== generacion.current) {
+      relecturaPerdida.current = true;
+      return null;
+    }
+    if (!c) {
+      relecturaPerdida.current = true;
+      releerDespues.current = true;
+      return null;
+    }
+    ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
+    /* Si lo último es del usuario, su respuesta aún no ha llegado */
+    releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
+    const nuevos = c.mensajes.filter((m) => m.id > desde);
+    if (relecturaPerdida.current || nuevos.length > esperados) {
+      setMensajes(c.mensajes);
+      setConversacionId(c.conversacionId);
+      setModoPrueba(c.modoPrueba);
+    }
+    relecturaPerdida.current = false;
+    return nuevos;
+  }, []);
+
+  /* Tras un fallo: si el mensaje sí se guardó, el texto que volvió al
+     campo se retira (si nadie lo ha tocado) y se avisa: reenviarlo
+     sería un segundo turno de IA. */
+  const revisarTrasFallo = useCallback(
+    async (gen: number, desde: number, enviado: string, devolvioTexto: boolean) => {
+      const nuevos = await releer(gen, desde, 0);
+      if (!nuevos?.some((m) => m.rol === "user" && m.texto === enviado)) return;
+      if (devolvioTexto) setTexto((actual) => (actual === enviado ? "" : actual));
+      toast(t("asistente.llego"));
+    },
+    [releer, t, toast]
   );
 
   const enviar = useCallback(
@@ -106,6 +179,8 @@ export default function ChatPrueba({
       const limpio = contenido.trim().slice(0, MAX_CARACTERES);
       if (!limpio || enCurso.current) return;
       enCurso.current = true;
+      const gen = ++generacion.current;
+      const desde = ultimoId.current;
       const provisional: ApiMensajeAsistente = {
         id: idTemporal.current--,
         rol: "user",
@@ -118,9 +193,14 @@ export default function ChatPrueba({
       setEnviando(true);
       try {
         const r = await AsistenteApi.chat(limpio, conversacionId, accion);
+        ultimoId.current = Math.max(ultimoId.current, r.mensaje.id);
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
         setMensajes((m) => [...m, r.mensaje]);
+        /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
+           turno. Esperados: este mensaje y su respuesta; si hay más, manda
+           el servidor. */
+        if (releerDespues.current) void releer(gen, desde, 2);
       } catch (e) {
         /* El mensaje no llegó: se quita y el texto vuelve al campo (si no
            se ha escrito otro mientras tanto). Los botones de las tarjetas
@@ -128,20 +208,28 @@ export default function ChatPrueba({
         setMensajes((m) => m.filter((x) => x.id !== provisional.id));
         if (!accion) setTexto((actual) => (actual.trim() ? actual : limpio));
         toast(avisoDeFallo(e), "error");
+        if (pudoLlegar(e)) {
+          releerDespues.current = true;
+          void revisarTrasFallo(gen, desde, limpio, !accion);
+        }
       } finally {
         enCurso.current = false;
         setEnviando(false);
         campo.current?.focus({ preventScroll: true });
       }
     },
-    [avisoDeFallo, conversacionId, toast]
+    [avisoDeFallo, conversacionId, releer, revisarTrasFallo, toast]
   );
 
   const reiniciar = async () => {
+    /* Una relectura que siga en marcha ya no debe traer la conversación vieja */
+    generacion.current++;
     try {
       await AsistenteApi.nueva();
       setConversacionId(null);
       setMensajes([]);
+      releerDespues.current = false;
+      relecturaPerdida.current = false;
       toast(t("asistente.reiniciado"), "success");
     } catch (e) {
       toast(textoDeError(e, t), "error");

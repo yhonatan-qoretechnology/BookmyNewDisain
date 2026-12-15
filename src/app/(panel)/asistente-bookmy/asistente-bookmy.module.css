@@ -2,13 +2,49 @@
    Asistente Bookmy (superadmin): configuración + chat de prueba
 ============================================================ */
 
-/* Texto con 4.5:1 en claro y en oscuro, igual que en el chat
-   (components/asistente/asistente.module.css): --slate-500 da 4.3:1
-   sobre blanco y --red, 3.76:1. Mezclados con el texto principal,
-   los dos pasan de 5:1 en los dos temas. */
-.rejilla, .conversaciones, .fallo, .avisoFallo {
+/* ── Colores de texto de la página: 4.5:1 en claro y en oscuro ──
+   Se declaran una sola vez: en .pagina, que envuelve la página sin
+   pintar caja (display: contents), y en .modal, porque el modal se
+   pinta fuera, en un portal.
+   · --as-mudo: --slate-500 da 4.3:1 sobre blanco; con un 20 % del
+     texto principal pasa de 5.5:1 (igual que en el chat,
+     components/asistente/asistente.module.css).
+   · --as-rojo: --red da 3.76:1; mezclado con el texto, más de 5.5:1.
+   · --as-acento: la marca para texto. --teal-600 da 3.45:1 con
+     BookMy en claro y --teal-500, 4.4:1 con QORE en oscuro. */
+.pagina, .modal {
+  display: contents;
   --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
   --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+  --as-acento: var(--teal-700);
+}
+:global([data-theme="dark"]) .pagina,
+:global([data-theme="dark"]) .modal {
+  --as-acento: color-mix(in srgb, var(--teal-500) 75%, var(--navy-900));
+}
+
+/* Componentes compartidos de esta página que pintan su gris con
+   --slate-500 o --slate-300 (4.3:1 y 2.1:1 sobre blanco): las
+   cifras (StatCard) y, en Conversaciones, la cabecera de la tabla,
+   la paginación y el buscador. Aquí dentro toman el gris de la
+   página; las demás pantallas no cambian.
+   Va en contenedores de DENTRO de .pagina: si el mismo elemento
+   declarara también --as-mudo (que sale de --slate-500), sería un
+   ciclo y los dos colores se perderían. */
+.cifras { display: contents; --slate-500: var(--as-mudo); }
+.conversaciones { --slate-500: var(--as-mudo); --slate-300: var(--as-mudo); }
+
+/* Subtítulos de PanelHead (ver Sub en page.tsx) */
+.sub { color: var(--as-acento); }
+
+/* Botones «ghost» (Button): su gris es --slate-500, 4.3:1 sobre
+   blanco. `button.` gana a .ghost; al pasar por encima y en oscuro
+   sigue mandando Button, que ahí ya cumple. */
+button.botonSuave { color: var(--as-mudo); }
+
+/* La paginación mide 32 px: en pantallas táctiles, 44 (MASTER). */
+@media (hover: none) {
+  .conversaciones nav button { min-width: 44px; height: 44px; }
 }
 
 .rejilla {

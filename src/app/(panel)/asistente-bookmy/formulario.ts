@@ -79,10 +79,21 @@ export const modeloValido = (texto: string): boolean => {
   return limpio === "" || MODELO_VALIDO.test(limpio);
 };
 
+/** Caracteres como los cuenta el backend (isLength de validator.js, que
+    usa @MinLength): un emoji de dos unidades (par sustituto) cuenta uno,
+    y un selector de variación (U+FE0E, U+FE0F) detrás de otro carácter
+    no cuenta. Con .length, un nombre de un solo emoji pasaba aquí y el
+    backend lo rechazaba. */
+export function largo(texto: string): number {
+  const variaciones = texto.match(/[^\uFE0F\uFE0E][\uFE0F\uFE0E]/g)?.length ?? 0;
+  const pares = texto.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0;
+  return texto.length - variaciones - pares;
+}
+
 export function validarFormulario(f: FormularioAsistente): ErroresFormulario {
   const e: ErroresFormulario = {};
-  if (f.nombre.trim().length < LIMITES.nombre.min) e.nombre = true;
-  if (f.saludo.trim().length < LIMITES.saludo.min) e.saludo = true;
+  if (largo(f.nombre.trim()) < LIMITES.nombre.min) e.nombre = true;
+  if (largo(f.saludo.trim()) < LIMITES.saludo.min) e.saludo = true;
   if (enteroEnRango(f.topeUsuarioDia, LIMITES.topeUsuarioDia.min, LIMITES.topeUsuarioDia.max) === null) e.topeUsuarioDia = true;
   if (enteroEnRango(f.topeDiario, LIMITES.topeDiario.min, LIMITES.topeDiario.max) === null) e.topeDiario = true;
   if (enteroEnRango(f.diasRetencion, LIMITES.diasRetencion.min, LIMITES.diasRetencion.max) === null) e.diasRetencion = true;
