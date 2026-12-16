@@ -2025,11 +2025,15 @@ export type ApiAccionAsistente =
 
 /** Respuesta de POST /asistente-bookmy/chat. Un turno puede tardar
     hasta ~90 s. Si otro turno de la misma conversación sigue en marcha,
-    responde 409 { message }: se enseña y NO se reenvía solo. */
+    responde 409 { message } en el idioma de la cuenta: el panel enseña
+    su propio texto (asistente.ocupado) y NO lo reenvía solo. */
 export interface ApiRespuestaAsistente {
   conversacionId: string;
   mensaje: ApiMensajeAsistente;
   modoPrueba: boolean;
+  /** Mensajes que le quedan hoy (día UTC) a quien escribe. También al
+      superadmin en modo prueba: el tope por usuario cuenta sus pruebas.
+      null si el backend no lo da. */
   restantesHoy: number | null;
 }
 

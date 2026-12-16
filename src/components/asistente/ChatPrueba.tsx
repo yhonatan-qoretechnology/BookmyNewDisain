@@ -11,7 +11,12 @@
    Si un envío falla, el mensaje se quita y el texto vuelve al
    campo. NUNCA se reenvía solo: un turno puede tardar hasta un
    minuto y medio y, si el anterior sigue en marcha, el backend
-   responde 409 («espera y vuelve a enviarlo»).
+   responde 409 («espera y vuelve a enviarlo», con el texto del
+   panel: el del servidor va en el idioma de la cuenta).
+
+   Cada respuesta dice cuántos mensajes le quedan hoy a quien
+   escribe (el tope por usuario también cuenta los de prueba): se
+   enseña en la cabecera, junto a «Modo prueba».
 
    Pero un fallo aquí (409, 5xx, sin respuesta) no quiere decir que
    el servidor no lo tenga: el turno sigue y guarda el mensaje y su
@@ -20,7 +25,7 @@
    campo, para no pagar dos turnos. Y si su respuesta aún no estaba,
    se relee otra vez al acabar el siguiente envío.
 ============================================================ */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/api/http";
 import { AsistenteApi } from "@/api/modules";
 import type { ApiAccionAsistente, ApiMensajeAsistente } from "@/api/types";
@@ -30,6 +35,7 @@ import Icon from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/Button";
 import MensajesAsistente from "./MensajesAsistente";
 import { textoDeError } from "./errores";
+import { avisoDeFalloChat, restantesDe, textoRestantesHoy } from "./avisosChat";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -74,6 +80,14 @@ export default function ChatPrueba({
   const [conversacionId, setConversacionId] = useState<string | null>(null);
   /* Lo dice el backend en cada respuesta; para el superadmin, siempre sí. */
   const [modoPrueba, setModoPrueba] = useState(true);
+  /* Mensajes que le quedan hoy a quien prueba, según la última
+     respuesta. Va por persona y día, no por conversación: «Empezar de
+     cero» no lo borra. null hasta la primera respuesta que lo traiga. */
+  const [restantesHoy, setRestantesHoy] = useState<number | null>(null);
+  const numero = useMemo(() => {
+    const f = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES");
+    return (n: number) => f.format(n);
+  }, [locale]);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   /* Candado inmediato: el estado tarda un render y un doble toque
@@ -113,24 +127,6 @@ export default function ChatPrueba({
     const el = lista.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [mensajes, enviando]);
-
-  const avisoDeFallo = useCallback(
-    (e: unknown): string => {
-      if (e instanceof ApiError && e.status === 429) {
-        const segundos = (e.body as { retryAfterSeconds?: number } | null)?.retryAfterSeconds ?? 10;
-        return t("asistente.esperar", { n: segundos });
-      }
-      /* 409: otro turno de esta conversación sigue en marcha. Se enseña
-         lo que diga el servidor y la persona decide cuándo reenviar. El
-         servidor lo escribe en español: en otro idioma va el nuestro,
-         que dice lo mismo. */
-      if (e instanceof ApiError && e.status === 409) {
-        return locale === "es" && !/^HTTP \d+$/.test(e.message) ? e.message : t("asistente.ocupado");
-      }
-      return textoDeError(e, t);
-    },
-    [locale, t]
-  );
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
@@ -196,6 +192,7 @@ export default function ChatPrueba({
         ultimoId.current = Math.max(ultimoId.current, r.mensaje.id);
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
+        setRestantesHoy(restantesDe(r.restantesHoy));
         setMensajes((m) => [...m, r.mensaje]);
         /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
            turno. Esperados: este mensaje y su respuesta; si hay más, manda
@@ -207,7 +204,7 @@ export default function ChatPrueba({
            vuelven a estar activos para tocarlos otra vez. */
         setMensajes((m) => m.filter((x) => x.id !== provisional.id));
         if (!accion) setTexto((actual) => (actual.trim() ? actual : limpio));
-        toast(avisoDeFallo(e), "error");
+        toast(avisoDeFalloChat(e, t), "error");
         if (pudoLlegar(e)) {
           releerDespues.current = true;
           void revisarTrasFallo(gen, desde, limpio, !accion);
@@ -218,7 +215,7 @@ export default function ChatPrueba({
         campo.current?.focus({ preventScroll: true });
       }
     },
-    [avisoDeFallo, conversacionId, releer, revisarTrasFallo, toast]
+    [conversacionId, releer, revisarTrasFallo, t, toast]
   );
 
   const reiniciar = async () => {
@@ -251,6 +248,7 @@ export default function ChatPrueba({
               {t(estado.clave)}
             </span>
             {modoPrueba && <span className={styles.pildoraPrueba}>{t("asistente.modoPrueba")}</span>}
+            {restantesHoy !== null && <span className={styles.restantes}>{textoRestantesHoy(restantesHoy, t, numero)}</span>}
           </span>
         </div>
         <IconButton

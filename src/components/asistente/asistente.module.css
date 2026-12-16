@@ -81,6 +81,9 @@
   border-radius: var(--radius-pill);
   padding: 4px 10px;
 }
+/* «Te quedan 53 mensajes hoy»: texto pequeño y gris, detrás de la
+   píldora. Si no cabe en la línea, baja a la siguiente. */
+.restantes { min-width: 0; font-size: 12px; color: var(--as-mudo); }
 
 /* ── Mensajes ───────────────────────────────────────────────── */
 .mensajes {
