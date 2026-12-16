@@ -42,7 +42,16 @@ import MensajesAsistente from "@/components/asistente/MensajesAsistente";
 import { falloDeCarga, textoDeError } from "@/components/asistente/errores";
 import chatStyles from "@/components/asistente/asistente.module.css";
 import Esqueleto from "./Esqueleto";
-import { LIMITES, aConfigDto, aFormulario, mismoFormulario, validarFormulario, type FormularioAsistente } from "./formulario";
+import {
+  LIMITES,
+  aConfigDto,
+  aFormulario,
+  mismoFormulario,
+  modeloDelServidor,
+  modeloEnUso,
+  validarFormulario,
+  type FormularioAsistente,
+} from "./formulario";
 import { vacioConFiltro, type CanalConversaciones, type FiltroConversaciones } from "./conversaciones";
 import styles from "./asistente-bookmy.module.css";
 
@@ -351,6 +360,17 @@ export default function AsistenteBookmyPage() {
           ? "apagado"
           : "en_linea";
   const nombreProveedor = proveedor.nombre === "anthropic" ? "Anthropic" : proveedor.nombre === "openai" ? "OpenAI" : null;
+  /* El modelo que contesta, según lo guardado: si hay uno en la config,
+     ese (el del servidor no se nombra como el que se usa); si no, el que
+     el backend dice que usa el servidor. */
+  const modelo = modeloEnUso(config);
+  const textoModelo =
+    modelo.origen === "config"
+      ? modelo.modelo
+      : modelo.modelo
+        ? t("asistente.modeloDelServidor", { m: modelo.modelo })
+        : t("asistente.modeloPorDefecto");
+  const modeloServidor = modeloDelServidor(config);
 
   return (
     <div className={styles.pagina}>
@@ -432,10 +452,7 @@ export default function AsistenteBookmyPage() {
             <span>
               {proveedor.claveConfigurada ? (
                 <>
-                  {/* Sin modelo guardado no se nombra ninguno: proveedor.modelo
-                      no cuenta ASISTENTE_BOOKMY_MODEL, que va antes en el backend. */}
-                  <b>{t("asistente.proveedor")}</b>{" "}
-                  {[nombreProveedor, config.modelo || t("asistente.modeloPorDefecto")].filter(Boolean).join(" · ")}
+                  <b>{t("asistente.proveedor")}</b> {[nombreProveedor, textoModelo].filter(Boolean).join(" · ")}
                 </>
               ) : (
                 <>
@@ -549,7 +566,7 @@ export default function AsistenteBookmyPage() {
                 id="as-mod"
                 value={form.modelo}
                 maxLength={LIMITES.modelo.max}
-                placeholder={t("asistente.modeloPh")}
+                placeholder={modeloServidor ? t("asistente.modeloPhServidor", { m: modeloServidor }) : t("asistente.modeloPh")}
                 spellCheck={false}
                 autoCapitalize="off"
                 autoCorrect="off"

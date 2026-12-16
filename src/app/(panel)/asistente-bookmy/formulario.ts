@@ -79,6 +79,23 @@ export const modeloValido = (texto: string): boolean => {
   return limpio === "" || MODELO_VALIDO.test(limpio);
 };
 
+/** El modelo que usa el servidor si el campo «Modelo» se deja vacío
+    (ASISTENTE_BOOKMY_MODEL o, si no está, el del proveedor), o null si
+    el backend no lo dice. */
+export const modeloDelServidor = (c: ApiConfigAsistente): string | null => c.proveedor.modelo?.trim() || null;
+
+/** El modelo que contesta ahora, según la configuración GUARDADA:
+    · «config»: el que se guardó en el panel. Manda él: el del servidor
+      no se nombra como el que se usa.
+    · «servidor»: el campo está vacío y contesta el del servidor
+      (null si el backend no dice cuál es). */
+export type ModeloEnUso = { origen: "config"; modelo: string } | { origen: "servidor"; modelo: string | null };
+
+export function modeloEnUso(c: ApiConfigAsistente): ModeloEnUso {
+  const propio = c.modelo?.trim();
+  return propio ? { origen: "config", modelo: propio } : { origen: "servidor", modelo: modeloDelServidor(c) };
+}
+
 /** Caracteres como los cuenta el backend (isLength de validator.js, que
     usa @MinLength): un emoji de dos unidades (par sustituto) cuenta uno,
     y un selector de variación (U+FE0E, U+FE0F) detrás de otro carácter

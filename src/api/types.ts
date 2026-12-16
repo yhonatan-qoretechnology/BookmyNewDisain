@@ -2045,10 +2045,11 @@ export interface ApiConversacionActualAsistente {
 
 export interface ApiProveedorAsistente {
   nombre: "anthropic" | "openai" | null;
-  /** El modelo por defecto del proveedor (ANTHROPIC_MODEL / OPENAI_MODEL o
-      el de fábrica). No cuenta ASISTENTE_BOOKMY_MODEL, que en el backend va
-      antes: con `modelo` de la config vacío, no es seguro que sea el que
-      contesta. Por eso el panel no lo nombra como «el que se usa». */
+  /** El modelo que usa el servidor cuando el `modelo` de la config está
+      vacío: ASISTENTE_BOOKMY_MODEL o, si no está, el del proveedor
+      (ANTHROPIC_MODEL / OPENAI_MODEL o el de fábrica). Con un modelo
+      guardado en la config contesta ese, y el panel no nombra este como
+      «el que se usa». null sin proveedor. */
   modelo: string | null;
   claveConfigurada: boolean;
 }
