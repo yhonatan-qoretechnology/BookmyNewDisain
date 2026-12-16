@@ -3,11 +3,12 @@
    ------------------------------------------------------------
    Lógica pura (sin React). Sin filas no siempre quiere decir
    «aún no hay conversaciones»: con una búsqueda o un canal, es
-   que nada coincide, y se dice así.
+   que nada coincide; y si el total es mayor que 0, es que la
+   página se quedó vacía. Se dice cada cosa como es.
 
-   Se decide con el filtro con el que se PIDIÓ la página que se
-   ve, no con lo escrito ahora: mientras llega la nueva, se sigue
-   viendo la anterior.
+   Se decide con lo que trae la página que se ve (su filtro y su
+   total), no con lo escrito ahora: mientras llega la nueva, se
+   sigue viendo la anterior.
 ============================================================ */
 
 type Traducir = (clave: string, vars?: Record<string, string | number>) => string;
@@ -45,4 +46,22 @@ export function vacioConFiltro(f: FiltroConversaciones, t: Traducir): { titulo: 
         ? t("asistente.sinCoincidenciasQ", { q: recortar(q) })
         : t("asistente.sinCoincidenciasCanal", { c: canal });
   return { titulo: t("asistente.sinCoincidencias"), texto };
+}
+
+/** Por qué la página que se ve no tiene filas:
+    · «pasada»: sí hay conversaciones (total > 0), pero ya no llegan a
+      esta página. Pasa si se borran algunas (el cron de retención, a las
+      4:00) estando en la página 2 o más y se pulsa «Actualizar». Se
+      ofrece volver a la primera: sin filas no se pinta la paginación.
+    · «filtro»: con búsqueda o canal, nada coincide (vacioConFiltro).
+    · «vacio»: aún no hay ninguna. */
+export type VacioTabla =
+  | { tipo: "pasada"; titulo: string; texto: string }
+  | { tipo: "filtro"; titulo: string; texto: string }
+  | { tipo: "vacio"; titulo: string };
+
+export function vacioDeLaTabla(pagina: { filtro: FiltroConversaciones; total: number }, t: Traducir): VacioTabla {
+  if (pagina.total > 0) return { tipo: "pasada", titulo: t("asistente.paginaVacia"), texto: t("asistente.paginaVaciaTexto") };
+  const conFiltro = vacioConFiltro(pagina.filtro, t);
+  return conFiltro ? { tipo: "filtro", ...conFiltro } : { tipo: "vacio", titulo: t("asistente.vacio") };
 }

@@ -3496,6 +3496,10 @@ const en: Dictionary = {
     sinCoincidenciasCanal: "There are no conversations in the «{c}» channel.",
     sinCoincidenciasAmbos: "No results for «{q}» in the «{c}» channel.",
     limpiarFiltros: "Clear filters",
+    /* There are conversations, but they no longer reach the page on screen */
+    paginaVacia: "This page is now empty",
+    paginaVaciaTexto: "There are fewer conversations now, and they no longer reach this page.",
+    irPrimeraPagina: "Go to the first page",
     transcripcion: "Conversation with {u}",
     herramientas: "Looked up: {h}",
     errorModelo: "The model did not reply",

@@ -3580,6 +3580,10 @@ const es = {
     sinCoincidenciasCanal: "No hay conversaciones en el canal «{c}».",
     sinCoincidenciasAmbos: "No hay resultados para «{q}» en el canal «{c}».",
     limpiarFiltros: "Limpiar filtros",
+    /* Hay conversaciones, pero ya no llegan a la página que se ve */
+    paginaVacia: "Esta página se ha quedado vacía",
+    paginaVaciaTexto: "Ahora hay menos conversaciones y ya no llegan hasta esta página.",
+    irPrimeraPagina: "Ir a la primera página",
     transcripcion: "Conversación con {u}",
     herramientas: "Consultó: {h}",
     errorModelo: "El modelo no respondió",

@@ -52,7 +52,7 @@ import {
   validarFormulario,
   type FormularioAsistente,
 } from "./formulario";
-import { vacioConFiltro, type CanalConversaciones, type FiltroConversaciones } from "./conversaciones";
+import { vacioDeLaTabla, type CanalConversaciones, type VacioTabla } from "./conversaciones";
 import styles from "./asistente-bookmy.module.css";
 
 const POR_PAGINA = 15;
@@ -91,18 +91,47 @@ function AvisoFallo({ texto, onReintentar }: { texto: string; onReintentar: () =
     --teal-600, se queda en 3.45:1 sobre blanco). */
 const Sub = ({ children }: { children: React.ReactNode }) => <span className={styles.sub}>{children}</span>;
 
-/** La tabla de conversaciones sin filas. Con búsqueda o canal no es que
-    no haya ninguna: nada coincide, y se puede quitar el filtro. */
-function SinFilas({ filtro, onLimpiar }: { filtro: FiltroConversaciones; onLimpiar: () => void }) {
+/** La tabla de conversaciones sin filas, con el porqué (vacioDeLaTabla):
+    la página se quedó vacía («Ir a la primera página»), nada coincide
+    con la búsqueda o el canal («Limpiar filtros») o aún no hay ninguna.
+    El aviso va en una región role="status" que sigue montada (vacía)
+    mientras hay filas: así un lector de pantalla lo lee cuando aparece.
+    El botón va fuera, para que no se lea como parte del aviso. */
+function AvisoSinFilas({
+  vacio,
+  onLimpiar,
+  onPrimeraPagina,
+}: {
+  vacio: VacioTabla | null;
+  onLimpiar: () => void;
+  onPrimeraPagina: () => void;
+}) {
   const { t } = useI18n();
-  const conFiltro = vacioConFiltro(filtro, t);
-  if (!conFiltro) return <EmptyState icon="chat" title={t("asistente.vacio")} />;
   return (
-    <div className={styles.sinCoincidencias}>
-      <EmptyState icon="search" title={conFiltro.titulo} message={conFiltro.texto} style={{ paddingBottom: 16 }} />
-      <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onLimpiar}>
-        <Icon name="close" /> {t("asistente.limpiarFiltros")}
-      </Button>
+    <div className={vacio && vacio.tipo !== "vacio" ? styles.sinCoincidencias : undefined}>
+      <div role="status">
+        {vacio &&
+          (vacio.tipo === "vacio" ? (
+            <EmptyState icon="chat" title={vacio.titulo} />
+          ) : (
+            <EmptyState
+              icon={vacio.tipo === "filtro" ? "search" : "list"}
+              title={vacio.titulo}
+              message={vacio.texto}
+              style={{ paddingBottom: 16 }}
+            />
+          ))}
+      </div>
+      {vacio?.tipo === "filtro" && (
+        <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onLimpiar}>
+          <Icon name="close" /> {t("asistente.limpiarFiltros")}
+        </Button>
+      )}
+      {vacio?.tipo === "pasada" && (
+        <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onPrimeraPagina}>
+          <Icon name="chevron-left" /> {t("asistente.irPrimeraPagina")}
+        </Button>
+      )}
     </div>
   );
 }
@@ -195,12 +224,18 @@ export default function AsistenteBookmyPage() {
   const [canal, setCanal] = useState<CanalConversaciones>("");
   const [pagina, setPagina] = useState(1);
   useEffect(() => {
+    const escrita = qEscrita.trim();
+    /* Ya es la búsqueda aplicada (al montar la página, o «Limpiar
+       filtros» puso las dos a la vez): no hay nada que esperar. Si se
+       esperara, su setPagina(1) desharía un cambio de página hecho
+       mientras tanto. */
+    if (escrita === q) return;
     const id = setTimeout(() => {
-      setQ(qEscrita.trim());
+      setQ(escrita);
       setPagina(1);
     }, 350);
     return () => clearTimeout(id);
-  }, [qEscrita]);
+  }, [qEscrita, q]);
   /* Cada página trae el filtro con el que se pidió: mientras llega la
      siguiente se sigue viendo esta, y su vacío se explica con el suyo. */
   const {
@@ -216,12 +251,30 @@ export default function AsistenteBookmyPage() {
     [esSuper, pagina, canal, q],
     null
   );
-  /* Sin búsqueda ni canal, desde la primera página (y sin esperar el respiro) */
+  /* Los botones del aviso sin filas desaparecen cuando llega la lista y
+     el foco se iría al principio de la página: pasa al buscador.
+     SearchBox no pasa ref; su input es el único de esta barra. */
+  const barraFiltros = useRef<HTMLDivElement>(null);
+  const alBuscador = () => barraFiltros.current?.querySelector("input")?.focus();
+  /* Sin búsqueda ni canal, desde la primera página (y sin esperar el
+     respiro). Si la lista ya se pidió así (la recarga falló y se sigue
+     viendo el vacío de antes), poner los mismos valores no pediría nada:
+     se vuelve a pedir. */
   const limpiarFiltros = () => {
+    const yaSinFiltro = !q && !canal && pagina === 1;
     setQEscrita("");
     setQ("");
     setCanal("");
     setPagina(1);
+    if (yaSinFiltro) void recargarConversaciones();
+    alBuscador();
+  };
+  /* La página se quedó vacía: a la primera, con el mismo filtro (si ya
+     se está en ella, se vuelve a pedir). */
+  const irPrimeraPagina = () => {
+    if (pagina === 1) void recargarConversaciones();
+    else setPagina(1);
+    alBuscador();
   };
   const [detalle, setDetalle] = useState<ApiConversacionAsistenteDetalle | null>(null);
 
@@ -346,6 +399,7 @@ export default function AsistenteBookmyPage() {
 
   const proveedor = config.proveedor;
   const totalPaginas = conversaciones ? Math.max(1, Math.ceil(conversaciones.total / POR_PAGINA)) : 1;
+  const sinFilas = conversaciones && conversaciones.items.length === 0 ? vacioDeLaTabla(conversaciones, t) : null;
 
   /* Lo que enseña el chat de prueba. Manda la configuración, que es la
      de este momento (el interruptor se mueve en el acto); el estado del
@@ -605,32 +659,32 @@ export default function AsistenteBookmyPage() {
 
       <Panel className={styles.conversaciones} style={{ marginTop: 20 }}>
         <PanelHead title={t("asistente.convTitulo")} sub={<Sub>{cuenta(config.diasRetencion, "asistente.convSub")}</Sub>} />
-        <Toolbar>
-          <FilterGroup>
-            <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
-            <FilterSelect
-              value={canal}
-              onChange={(v) => {
-                setCanal(v as CanalConversaciones);
-                setPagina(1);
-              }}
-              icon="chat"
-              label={t("asistente.canal")}
-              options={[
-                { value: "", label: t("asistente.canalTodos") },
-                { value: "APP", label: t("asistente.canalApp") },
-                { value: "PRUEBA", label: t("asistente.canalPrueba") },
-              ]}
-            />
-          </FilterGroup>
-        </Toolbar>
+        <div ref={barraFiltros}>
+          <Toolbar>
+            <FilterGroup>
+              <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
+              <FilterSelect
+                value={canal}
+                onChange={(v) => {
+                  setCanal(v as CanalConversaciones);
+                  setPagina(1);
+                }}
+                icon="chat"
+                label={t("asistente.canal")}
+                options={[
+                  { value: "", label: t("asistente.canalTodos") },
+                  { value: "APP", label: t("asistente.canalApp") },
+                  { value: "PRUEBA", label: t("asistente.canalPrueba") },
+                ]}
+              />
+            </FilterGroup>
+          </Toolbar>
+        </div>
 
         {errorConvs && <AvisoFallo texto={t("asistente.falloConversaciones")} onReintentar={() => void recargarConversaciones()} />}
-        {cargandoConvs && !conversaciones ? (
-          <SkTable cols={5} rows={5} person={0} />
-        ) : !conversaciones ? null : conversaciones.items.length === 0 ? (
-          <SinFilas filtro={conversaciones.filtro} onLimpiar={limpiarFiltros} />
-        ) : (
+        {cargandoConvs && !conversaciones && <SkTable cols={5} rows={5} person={0} />}
+        {conversaciones && <AvisoSinFilas vacio={sinFilas} onLimpiar={limpiarFiltros} onPrimeraPagina={irPrimeraPagina} />}
+        {conversaciones && conversaciones.items.length > 0 && (
           <DataTable
             headers={[t("asistente.colUsuario"), t("asistente.colUltimo"), t("asistente.colTurnos"), t("asistente.colReservas"), t("asistente.colFecha"), ""]}
             resetKey={`${pagina}-${canal}-${q}`}
