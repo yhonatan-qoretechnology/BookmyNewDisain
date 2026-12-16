@@ -41,8 +41,8 @@ export const restantesDe = (valor: unknown): number | null =>
   typeof valor === "number" && Number.isInteger(valor) && valor >= 0 ? valor : null;
 
 /** Lo que dijo la última respuesta de los mensajes que quedan hoy, con
-    el tope por usuario que tenía el panel al enviar y el día (UTC) en
-    que llegó. */
+    el tope por usuario y el día (UTC) que había al enviar el mensaje: el
+    servidor cuenta los de ese día. */
 export interface CuentaRestantes {
   n: number;
   tope: number;

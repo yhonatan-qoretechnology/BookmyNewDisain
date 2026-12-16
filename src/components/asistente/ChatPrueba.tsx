@@ -199,9 +199,12 @@ export default function ChatPrueba({
       enCurso.current = true;
       const gen = ++generacion.current;
       const desde = ultimoId.current;
-      /* El tope con el que sale el mensaje: si se guarda otro mientras
-         va, la cuenta que vuelva ya no vale. */
+      /* El tope y el día (UTC) con que sale el mensaje: el servidor
+         cuenta al recibirlo. Si se guarda otro tope mientras va, o la
+         respuesta llega ya al día siguiente, la cuenta que vuelva ya no
+         vale. */
       const tope = topeUsuarioDia;
+      const dia = diaUtc(Date.now());
       const provisional: ApiMensajeAsistente = {
         id: idTemporal.current--,
         rol: "user",
@@ -218,7 +221,7 @@ export default function ChatPrueba({
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
         const n = restantesDe(r.restantesHoy);
-        setCuentaRestantes(n === null ? null : { n, tope, dia: diaUtc(Date.now()) });
+        setCuentaRestantes(n === null ? null : { n, tope, dia });
         setMensajes((m) => [...m, r.mensaje]);
         /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
            turno. Esperados: este mensaje y su respuesta; si hay más, manda
