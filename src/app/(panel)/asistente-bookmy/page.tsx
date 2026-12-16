@@ -43,6 +43,7 @@ import { falloDeCarga, textoDeError } from "@/components/asistente/errores";
 import chatStyles from "@/components/asistente/asistente.module.css";
 import Esqueleto from "./Esqueleto";
 import { LIMITES, aConfigDto, aFormulario, mismoFormulario, validarFormulario, type FormularioAsistente } from "./formulario";
+import { vacioConFiltro, type CanalConversaciones, type FiltroConversaciones } from "./conversaciones";
 import styles from "./asistente-bookmy.module.css";
 
 const POR_PAGINA = 15;
@@ -80,6 +81,22 @@ function AvisoFallo({ texto, onReintentar }: { texto: string; onReintentar: () =
 /** Subtítulo de PanelHead con el color de marca legible (el suyo,
     --teal-600, se queda en 3.45:1 sobre blanco). */
 const Sub = ({ children }: { children: React.ReactNode }) => <span className={styles.sub}>{children}</span>;
+
+/** La tabla de conversaciones sin filas. Con búsqueda o canal no es que
+    no haya ninguna: nada coincide, y se puede quitar el filtro. */
+function SinFilas({ filtro, onLimpiar }: { filtro: FiltroConversaciones; onLimpiar: () => void }) {
+  const { t } = useI18n();
+  const conFiltro = vacioConFiltro(filtro, t);
+  if (!conFiltro) return <EmptyState icon="chat" title={t("asistente.vacio")} />;
+  return (
+    <div className={styles.sinCoincidencias}>
+      <EmptyState icon="search" title={conFiltro.titulo} message={conFiltro.texto} style={{ paddingBottom: 16 }} />
+      <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onLimpiar}>
+        <Icon name="close" /> {t("asistente.limpiarFiltros")}
+      </Button>
+    </div>
+  );
+}
 
 export default function AsistenteBookmyPage() {
   const router = useRouter();
@@ -166,7 +183,7 @@ export default function AsistenteBookmyPage() {
   /* Conversaciones: búsqueda con un respiro para no pedir en cada tecla */
   const [qEscrita, setQEscrita] = useState("");
   const [q, setQ] = useState("");
-  const [canal, setCanal] = useState<"" | "APP" | "PRUEBA">("");
+  const [canal, setCanal] = useState<CanalConversaciones>("");
   const [pagina, setPagina] = useState(1);
   useEffect(() => {
     const id = setTimeout(() => {
@@ -175,16 +192,28 @@ export default function AsistenteBookmyPage() {
     }, 350);
     return () => clearTimeout(id);
   }, [qEscrita]);
+  /* Cada página trae el filtro con el que se pidió: mientras llega la
+     siguiente se sigue viendo esta, y su vacío se explica con el suyo. */
   const {
     data: conversaciones,
     loading: cargandoConvs,
     error: errorConvs,
     reload: recargarConversaciones,
   } = useData(
-    () => (esSuper ? AsistenteApi.conversaciones({ pagina, limite: POR_PAGINA, canal, q }) : Promise.resolve(null)),
+    () =>
+      esSuper
+        ? AsistenteApi.conversaciones({ pagina, limite: POR_PAGINA, canal, q }).then((r) => ({ ...r, filtro: { q, canal } }))
+        : Promise.resolve(null),
     [esSuper, pagina, canal, q],
     null
   );
+  /* Sin búsqueda ni canal, desde la primera página (y sin esperar el respiro) */
+  const limpiarFiltros = () => {
+    setQEscrita("");
+    setQ("");
+    setCanal("");
+    setPagina(1);
+  };
   const [detalle, setDetalle] = useState<ApiConversacionAsistenteDetalle | null>(null);
 
   const numero = useMemo(() => new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES"), [locale]);
@@ -565,7 +594,7 @@ export default function AsistenteBookmyPage() {
             <FilterSelect
               value={canal}
               onChange={(v) => {
-                setCanal(v as typeof canal);
+                setCanal(v as CanalConversaciones);
                 setPagina(1);
               }}
               icon="chat"
@@ -583,7 +612,7 @@ export default function AsistenteBookmyPage() {
         {cargandoConvs && !conversaciones ? (
           <SkTable cols={5} rows={5} person={0} />
         ) : !conversaciones ? null : conversaciones.items.length === 0 ? (
-          <EmptyState icon="chat" title={t("asistente.vacio")} />
+          <SinFilas filtro={conversaciones.filtro} onLimpiar={limpiarFiltros} />
         ) : (
           <DataTable
             headers={[t("asistente.colUsuario"), t("asistente.colUltimo"), t("asistente.colTurnos"), t("asistente.colReservas"), t("asistente.colFecha"), ""]}

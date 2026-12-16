@@ -186,6 +186,17 @@ button.botonSuave { color: var(--as-mudo); }
 }
 @media (max-width: 720px) { .ultimo { max-width: none; white-space: normal; } }
 
+/* Sin filas por una búsqueda o un canal: el porqué y, debajo, el botón
+   para quitarlo, centrados como el estado vacío (ver SinFilas). */
+.sinCoincidencias {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 40px;
+}
+/* Lo buscado puede ser una palabra larga sin espacios */
+.sinCoincidencias p { overflow-wrap: anywhere; }
+
 /* ── Si el API falla ────────────────────────────────────────── */
 /* Sin la configuración no hay página: se explica qué pasa y se ofrece
    reintentar (antes la pantalla se quedaba en blanco). */

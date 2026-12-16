@@ -3569,6 +3569,12 @@ const es = {
     colFecha: "Actualizada",
     ver: "Ver",
     vacio: "Todavía no hay conversaciones.",
+    /* La búsqueda o el canal no encuentran nada (no es que no haya ninguna) */
+    sinCoincidencias: "Ninguna conversación coincide",
+    sinCoincidenciasQ: "No hay resultados para «{q}».",
+    sinCoincidenciasCanal: "No hay conversaciones en el canal «{c}».",
+    sinCoincidenciasAmbos: "No hay resultados para «{q}» en el canal «{c}».",
+    limpiarFiltros: "Limpiar filtros",
     transcripcion: "Conversación con {u}",
     herramientas: "Consultó: {h}",
     errorModelo: "El modelo no respondió",

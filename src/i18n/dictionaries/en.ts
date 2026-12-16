@@ -3485,6 +3485,12 @@ const en: Dictionary = {
     colFecha: "Updated",
     ver: "View",
     vacio: "No conversations yet.",
+    /* The search or channel finds nothing (it does not mean there are none) */
+    sinCoincidencias: "No conversations match",
+    sinCoincidenciasQ: "No results for «{q}».",
+    sinCoincidenciasCanal: "There are no conversations in the «{c}» channel.",
+    sinCoincidenciasAmbos: "No results for «{q}» in the «{c}» channel.",
+    limpiarFiltros: "Clear filters",
     transcripcion: "Conversation with {u}",
     herramientas: "Looked up: {h}",
     errorModelo: "The model did not reply",
