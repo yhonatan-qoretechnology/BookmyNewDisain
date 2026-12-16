@@ -39,3 +39,30 @@ export function textoRestantesHoy(n: number, t: Traducir, formato: (n: number) =
 /** restantesHoy de una respuesta, si es un número que se pueda enseñar. */
 export const restantesDe = (valor: unknown): number | null =>
   typeof valor === "number" && Number.isInteger(valor) && valor >= 0 ? valor : null;
+
+/** Lo que dijo la última respuesta de los mensajes que quedan hoy, con
+    el tope por usuario que tenía el panel al enviar y el día (UTC) en
+    que llegó. */
+export interface CuentaRestantes {
+  n: number;
+  tope: number;
+  dia: string;
+}
+
+/** El día UTC (AAAA-MM-DD) de un instante: el backend cuenta el tope
+    por usuario por día UTC. */
+export const diaUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/** Milisegundos que faltan para que empiece el siguiente día UTC. */
+export function msHastaMananaUtc(ms: number): number {
+  const d = new Date(ms);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - ms;
+}
+
+/** La cuenta que se puede enseñar ahora, o null. Deja de valer si el
+    tope por usuario ya no es el de cuando se envió (se guardó otro) o si
+    ya es otro día UTC: no se sabe cuántos quedan hasta la siguiente
+    respuesta. */
+export function restantesVigentes(c: CuentaRestantes | null, tope: number, ahora: number): number | null {
+  return c && c.tope === tope && c.dia === diaUtc(ahora) ? c.n : null;
+}

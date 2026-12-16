@@ -653,6 +653,7 @@ export default function AsistenteBookmyPage() {
             saludo={estado?.saludo ?? config.saludo}
             sugerencias={estado ? estado.sugerencias : config.sugerencias}
             situacion={situacion}
+            topeUsuarioDia={config.topeUsuarioDia}
           />
         </Panel>
       </div>

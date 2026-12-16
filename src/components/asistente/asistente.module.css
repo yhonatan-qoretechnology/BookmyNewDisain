@@ -82,8 +82,11 @@
   padding: 4px 10px;
 }
 /* «Te quedan 53 mensajes hoy»: texto pequeño y gris, detrás de la
-   píldora. Si no cabe en la línea, baja a la siguiente. */
-.restantes { min-width: 0; font-size: 12px; color: var(--as-mudo); }
+   píldora. Si no cabe en la línea, baja a la siguiente. A 375 px la
+   columna mide ~141 px y no cabe entero: sin `balance` se partía en
+   «Te quedan 53 mensajes» y «hoy» solo debajo; con él, dos líneas
+   parejas («Te quedan 53» / «mensajes hoy»). */
+.restantes { min-width: 0; font-size: 12px; color: var(--as-mudo); text-wrap: balance; }
 
 /* ── Mensajes ───────────────────────────────────────────────── */
 .mensajes {

@@ -16,7 +16,9 @@
 
    Cada respuesta dice cuántos mensajes le quedan hoy a quien
    escribe (el tope por usuario también cuenta los de prueba): se
-   enseña en la cabecera, junto a «Modo prueba».
+   enseña en la cabecera, junto a «Modo prueba». Se quita si se
+   guarda otro tope o empieza otro día (UTC), hasta la siguiente
+   respuesta: ya no sería verdad.
 
    Pero un fallo aquí (409, 5xx, sin respuesta) no quiere decir que
    el servidor no lo tenga: el turno sigue y guarda el mensaje y su
@@ -35,7 +37,15 @@ import Icon from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/Button";
 import MensajesAsistente from "./MensajesAsistente";
 import { textoDeError } from "./errores";
-import { avisoDeFalloChat, restantesDe, textoRestantesHoy } from "./avisosChat";
+import {
+  avisoDeFalloChat,
+  diaUtc,
+  msHastaMananaUtc,
+  restantesDe,
+  restantesVigentes,
+  textoRestantesHoy,
+  type CuentaRestantes,
+} from "./avisosChat";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -68,11 +78,15 @@ export default function ChatPrueba({
   saludo,
   sugerencias,
   situacion,
+  topeUsuarioDia,
 }: {
   nombre: string;
   saludo: string;
   sugerencias: string[];
   situacion: SituacionChat;
+  /** El tope por usuario y día guardado: si cambia, la cuenta de
+      mensajes que quedan deja de valer. */
+  topeUsuarioDia: number;
 }) {
   const { t, locale } = useI18n();
   const { toast } = useUi();
@@ -82,8 +96,16 @@ export default function ChatPrueba({
   const [modoPrueba, setModoPrueba] = useState(true);
   /* Mensajes que le quedan hoy a quien prueba, según la última
      respuesta. Va por persona y día, no por conversación: «Empezar de
-     cero» no lo borra. null hasta la primera respuesta que lo traiga. */
-  const [restantesHoy, setRestantesHoy] = useState<number | null>(null);
+     cero» no lo borra. null hasta la primera respuesta que lo traiga.
+     Guarda también el tope al enviar y el día: ver restantesVigentes. */
+  const [cuentaRestantes, setCuentaRestantes] = useState<CuentaRestantes | null>(null);
+  /* Al empezar el siguiente día UTC la cuenta caduca: se quita aunque
+     no se toque nada en la página. */
+  useEffect(() => {
+    if (!cuentaRestantes) return;
+    const id = setTimeout(() => setCuentaRestantes(null), msHastaMananaUtc(Date.now()) + 1000);
+    return () => clearTimeout(id);
+  }, [cuentaRestantes]);
   const numero = useMemo(() => {
     const f = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES");
     return (n: number) => f.format(n);
@@ -177,6 +199,9 @@ export default function ChatPrueba({
       enCurso.current = true;
       const gen = ++generacion.current;
       const desde = ultimoId.current;
+      /* El tope con el que sale el mensaje: si se guarda otro mientras
+         va, la cuenta que vuelva ya no vale. */
+      const tope = topeUsuarioDia;
       const provisional: ApiMensajeAsistente = {
         id: idTemporal.current--,
         rol: "user",
@@ -192,7 +217,8 @@ export default function ChatPrueba({
         ultimoId.current = Math.max(ultimoId.current, r.mensaje.id);
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
-        setRestantesHoy(restantesDe(r.restantesHoy));
+        const n = restantesDe(r.restantesHoy);
+        setCuentaRestantes(n === null ? null : { n, tope, dia: diaUtc(Date.now()) });
         setMensajes((m) => [...m, r.mensaje]);
         /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
            turno. Esperados: este mensaje y su respuesta; si hay más, manda
@@ -215,7 +241,7 @@ export default function ChatPrueba({
         campo.current?.focus({ preventScroll: true });
       }
     },
-    [conversacionId, releer, revisarTrasFallo, t, toast]
+    [conversacionId, releer, revisarTrasFallo, t, toast, topeUsuarioDia]
   );
 
   const reiniciar = async () => {
@@ -235,6 +261,7 @@ export default function ChatPrueba({
 
   const vacio = mensajes.length === 0;
   const estado = SITUACION[situacion];
+  const restantesHoy = restantesVigentes(cuentaRestantes, topeUsuarioDia, Date.now());
 
   return (
     <div className={styles.chat}>
