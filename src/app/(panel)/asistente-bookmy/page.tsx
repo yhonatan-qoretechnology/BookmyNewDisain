@@ -63,6 +63,11 @@ import styles from "./asistente-bookmy.module.css";
 
 const POR_PAGINA = 15;
 
+/** Cuándo se vuelve a pedir el estado tras cambiar el idioma del panel
+    (ms): pasado un momento y, por si el guardado del idioma tardó, otra
+    vez más tarde. Ver el efecto que lo usa. */
+const RELEER_ESTADO_MS = [1000, 5000];
+
 /** Lo escrito en el formulario y la configuración de la que salió.
     Si no coinciden, hay cambios sin guardar y una recarga no los pisa. */
 interface Edicion {
@@ -223,6 +228,21 @@ export default function AsistenteBookmyPage() {
     [esSuper],
     null
   );
+  /* El saludo y los botones de arranque del chat de prueba llegan del
+     estado, en el idioma de la cuenta si son los de fábrica. Al cambiar
+     el idioma del panel, I18nContext lo guarda en la cuenta a la vez, sin
+     esperar: el estado pedido enseguida aún saldría en el de antes. Por
+     eso se vuelve a pedir pasado un momento (RELEER_ESTADO_MS). */
+  const idiomaDelEstado = useRef(locale);
+  useEffect(() => {
+    if (!esSuper || locale === idiomaDelEstado.current) return;
+    const releer = () => {
+      idiomaDelEstado.current = locale;
+      void recargarEstado();
+    };
+    const relojes = RELEER_ESTADO_MS.map((ms) => setTimeout(releer, ms));
+    return () => relojes.forEach(clearTimeout);
+  }, [esSuper, locale, recargarEstado]);
 
   /* Conversaciones: búsqueda con un respiro para no pedir en cada tecla */
   const [qEscrita, setQEscrita] = useState("");
