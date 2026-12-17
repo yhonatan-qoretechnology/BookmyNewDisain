@@ -372,8 +372,11 @@ export default function ChatPrueba({
         </IconButton>
       </div>
 
-      {/* tabIndex -1: recibe el foco del botón tocado al enviar (enviar) */}
-      <div className={styles.mensajes} ref={lista} aria-live="polite" tabIndex={-1}>
+      {/* tabIndex 0: recibe el foco del botón tocado al enviar (enviar), y
+          con el teclado se llega a ella para desplazarla. Con -1, Tab se
+          la saltaría: sin botones dentro, no habría forma de subir por la
+          conversación sin ratón. */}
+      <div className={styles.mensajes} ref={lista} aria-live="polite" tabIndex={0}>
         {vacio && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente}`}>{saludo}</div>

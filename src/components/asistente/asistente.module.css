@@ -444,8 +444,8 @@
   outline-offset: 2px;
 }
 /* La lista de mensajes recoge el foco del botón que manda algo (ver
-   enviar en ChatPrueba). Su anillo va por dentro: .chat corta lo que
-   sobresale. */
+   enviar en ChatPrueba), y se llega a ella con Tab para desplazarla.
+   Su anillo va por dentro: .chat corta lo que sobresale. */
 .chat .mensajes:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
