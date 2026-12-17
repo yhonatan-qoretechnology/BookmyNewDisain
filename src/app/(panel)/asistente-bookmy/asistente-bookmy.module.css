@@ -52,6 +52,23 @@ button.botonSuave { color: var(--as-mudo); }
   .conversaciones nav button { min-width: 44px; height: 44px; }
 }
 
+/* Con cinco páginas o más, los botones de la paginación no caben en una
+   fila a 375 px: siete de 44 px ya miden más de 330, y allí la fila
+   tiene unos 240. Se salía de su caja y el móvil ensanchaba la página
+   entera para que cupiera, también el modal de la transcripción, que
+   dejaba «Cerrar» fuera de la pantalla. Aquí los botones pasan a otra
+   fila: la caja de los controles nunca es más ancha que la tabla. */
+.conversaciones nav > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 8px;
+  max-width: 100%;
+}
+
+/* Si el texto de ayuda del buscador no cabe (un móvil estrecho), acaba
+   en «…» en vez de cortarse a media letra. */
+.conversaciones input { text-overflow: ellipsis; }
+
 .rejilla {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
