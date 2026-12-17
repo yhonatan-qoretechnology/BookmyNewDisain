@@ -443,6 +443,13 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+/* La lista de mensajes recoge el foco del botón que manda algo (ver
+   enviar en ChatPrueba). Su anillo va por dentro: .chat corta lo que
+   sobresale. */
+.chat .mensajes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 
 /* Área táctil de 44 px en pantallas táctiles (MASTER). El ↻ de la
    cabecera es un IconButton, que en táctil se queda en 40 px. */

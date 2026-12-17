@@ -92,6 +92,15 @@ export function cuentaDeRespuesta(
   return dia === null ? null : { n, tope, dia, desfase };
 }
 
+/** La cuenta cuando un envío falló aquí pero el servidor sí guardó el
+    mensaje: ya cuenta para el tope, así que queda uno menos. Salvo un
+    Confirmar: si repetía uno ya hecho no cuenta, y desde aquí no se
+    sabe; entonces no se enseña ninguna hasta la siguiente respuesta. */
+export function cuentaTrasGuardado(c: CuentaRestantes | null, confirmar: boolean): CuentaRestantes | null {
+  if (!c || confirmar) return null;
+  return { ...c, n: Math.max(0, c.n - 1) };
+}
+
 /** ¿Sigue siendo, en el servidor, el día de la cuenta? */
 export const esDelDia = (c: CuentaRestantes, ahora: number): boolean => c.dia === diaUtc(ahora + c.desfase);
 

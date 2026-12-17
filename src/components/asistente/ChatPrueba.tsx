@@ -28,6 +28,18 @@
    leer): si el mensaje ya estaba guardado, el texto no vuelve al
    campo, para no pagar dos turnos. Y si su respuesta aún no estaba,
    se relee otra vez al acabar el siguiente envío.
+
+   Si la conversación acaba en un mensaje del usuario sin respuesta
+   (el chat se abrió a mitad de un turno, o un envío falló aquí pero
+   el servidor lo guardó), esa respuesta aún puede llegar. Mientras
+   tanto, como en la app, los botones de las tarjetas se paran: el
+   de una respuesta anterior iría contra algo que quizá ya cambió.
+   Y se relee la conversación cada poco hasta que llegue, un par de
+   minutos como mucho (esperaRespuesta.ts).
+
+   Al acabar un envío, el foco vuelve al campo de texto solo si se
+   mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
+   móvil sacaría el teclado encima de la respuesta.
 ============================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError } from "@/api/http";
@@ -42,11 +54,13 @@ import { textoDeError } from "./errores";
 import {
   avisoDeFalloChat,
   cuentaDeRespuesta,
+  cuentaTrasGuardado,
   restantesVigentes,
   textoRestantesHoy,
   vigilarCuenta,
   type CuentaRestantes,
 } from "./avisosChat";
+import { esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -132,25 +146,44 @@ export default function ChatPrueba({
      envío), aquí pueden faltar mensajes: la siguiente que se complete
      trae la lista entera del servidor. */
   const relecturaPerdida = useRef(false);
+  /* La respuesta que se espera, si lo último que tiene el servidor es un
+     mensaje del usuario (esperaRespuesta.ts). En una ref también, para
+     la relectura que vuelve: el estado tarda un render. */
+  const espera = useRef<Espera | null>(null);
+  const [esperando, setEsperando] = useState<Espera | null>(null);
+  const fijarEspera = useCallback((e: Espera | null) => {
+    espera.current = e;
+    setEsperando(e);
+  }, []);
 
   /* La conversación de prueba que quedó abierta, si la hay. Si llega
      cuando ya se ha escrito algo, no lo pisa. */
   useEffect(() => {
+    const gen = generacion.current;
     AsistenteApi.conversacion()
       .then((c) => {
         ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
         setConversacionId((id) => id ?? c.conversacionId);
         setMensajes((m) => (m.length > 0 ? m : c.mensajes));
         setModoPrueba(c.modoPrueba);
+        /* Si acaba en un mensaje del usuario, su respuesta aún no estaba.
+           Salvo que ya se haya enviado algo desde aquí: eso manda. */
+        if (gen === generacion.current) {
+          releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
+          fijarEspera(esperaDeRespuesta(c.mensajes, Date.now()));
+        }
       })
       .catch(() => undefined);
-  }, []);
+  }, [fijarEspera]);
+
+  /* Una respuesta en camino: la de este envío o la que se espera. */
+  const pendiente = enviando || esperando !== null;
 
   /* Siempre a la vista lo último. */
   useEffect(() => {
     const el = lista.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [mensajes, enviando]);
+  }, [mensajes, pendiente]);
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
@@ -169,8 +202,10 @@ export default function ChatPrueba({
       return null;
     }
     ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
-    /* Si lo último es del usuario, su respuesta aún no ha llegado */
+    /* Si lo último es del usuario, su respuesta aún no ha llegado. Si ya
+       se esperaba, el plazo sigue siendo el mismo. */
     releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
+    fijarEspera(seguirEsperando(espera.current, esperaDeRespuesta(c.mensajes, Date.now())));
     const nuevos = c.mensajes.filter((m) => m.id > desde);
     if (relecturaPerdida.current || nuevos.length > esperados) {
       setMensajes(c.mensajes);
@@ -179,26 +214,64 @@ export default function ChatPrueba({
     }
     relecturaPerdida.current = false;
     return nuevos;
-  }, []);
+  }, [fijarEspera]);
+
+  /* Mientras se espera una respuesta, se relee la conversación (solo
+     leer) hasta que llegue o pase el plazo; entonces se avisa. No
+     mientras se envía: ese envío trae lo suyo, y una relectura a medias
+     quitaría de la vista el mensaje que va de camino. */
+  useEffect(() => {
+    if (!esperando || enviando) return;
+    let vivo = true;
+    let lecturas = 0;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const siguiente = () => {
+      reloj = setTimeout(leer, Math.max(0, Math.min(pausaDeRelectura(lecturas), esperando.hasta - Date.now())));
+    };
+    const leer = async () => {
+      lecturas++;
+      await releer(generacion.current, ultimoId.current, 0);
+      /* Llegó (o ya se espera otra cosa), o el chat ya no la espera */
+      if (!vivo || espera.current !== esperando) return;
+      if (Date.now() >= esperando.hasta) {
+        fijarEspera(null);
+        toast(t("asistente.sinRespuesta"), "error");
+        return;
+      }
+      siguiente();
+    };
+    siguiente();
+    return () => {
+      vivo = false;
+      clearTimeout(reloj);
+    };
+  }, [esperando, enviando, fijarEspera, releer, t, toast]);
 
   /* Tras un fallo: si el mensaje sí se guardó, el texto que volvió al
      campo se retira (si nadie lo ha tocado) y se avisa: reenviarlo
-     sería un segundo turno de IA. */
+     sería un segundo turno de IA. Y ya cuenta para el tope de hoy: la
+     cuenta de la cabecera se pone al día (cuentaTrasGuardado). */
   const revisarTrasFallo = useCallback(
-    async (gen: number, desde: number, enviado: string, devolvioTexto: boolean) => {
+    async (gen: number, desde: number, enviado: string, accion?: ApiAccionAsistente) => {
       const nuevos = await releer(gen, desde, 0);
       if (!nuevos?.some((m) => m.rol === "user" && m.texto === enviado)) return;
-      if (devolvioTexto) setTexto((actual) => (actual === enviado ? "" : actual));
+      if (!accion) setTexto((actual) => (actual === enviado ? "" : actual));
+      setCuentaRestantes((c) => cuentaTrasGuardado(c, accion?.tipo === "confirmar"));
       toast(t("asistente.llego"));
     },
     [releer, t, toast]
   );
 
+  /* desdeCampo: se manda desde el campo de texto (Intro o el botón de
+     enviar), no desde una tarjeta ni una sugerencia. */
   const enviar = useCallback(
-    async (contenido: string, accion?: ApiAccionAsistente) => {
+    async (contenido: string, accion?: ApiAccionAsistente, desdeCampo = false) => {
       const limpio = contenido.trim().slice(0, MAX_CARACTERES);
       if (!limpio || enCurso.current) return;
       enCurso.current = true;
+      /* El botón tocado (una tarjeta o una sugerencia) se apaga o
+         desaparece al enviar: el foco pasa a la lista, para no perderlo. */
+      if (!desdeCampo && lista.current?.contains(document.activeElement)) lista.current.focus({ preventScroll: true });
       const gen = ++generacion.current;
       const desde = ultimoId.current;
       /* El tope con que sale el mensaje y cuándo sale (reloj de aquí): el
@@ -224,6 +297,8 @@ export default function ChatPrueba({
         setModoPrueba(r.modoPrueba);
         setCuentaRestantes(cuentaDeRespuesta(r.restantesHoy, tope, enviado, Date.now(), r.mensaje.createdAt));
         setMensajes((m) => [...m, r.mensaje]);
+        /* Si el servidor lo aceptó, el turno que se esperaba ya acabó */
+        fijarEspera(null);
         /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
            turno. Esperados: este mensaje y su respuesta; si hay más, manda
            el servidor. */
@@ -237,15 +312,15 @@ export default function ChatPrueba({
         toast(avisoDeFalloChat(e, t), "error");
         if (pudoLlegar(e)) {
           releerDespues.current = true;
-          void revisarTrasFallo(gen, desde, limpio, !accion);
+          void revisarTrasFallo(gen, desde, limpio, accion);
         }
       } finally {
         enCurso.current = false;
         setEnviando(false);
-        campo.current?.focus({ preventScroll: true });
+        if (desdeCampo) campo.current?.focus({ preventScroll: true });
       }
     },
-    [conversacionId, releer, revisarTrasFallo, t, toast, topeUsuarioDia]
+    [conversacionId, fijarEspera, releer, revisarTrasFallo, t, toast, topeUsuarioDia]
   );
 
   const reiniciar = async () => {
@@ -253,10 +328,13 @@ export default function ChatPrueba({
     generacion.current++;
     try {
       await AsistenteApi.nueva();
+      /* Ni una que empezara mientras tanto (la espera relee sola) */
+      generacion.current++;
       setConversacionId(null);
       setMensajes([]);
       releerDespues.current = false;
       relecturaPerdida.current = false;
+      fijarEspera(null);
       toast(t("asistente.reiniciado"), "success");
     } catch (e) {
       toast(textoDeError(e, t), "error");
@@ -294,7 +372,8 @@ export default function ChatPrueba({
         </IconButton>
       </div>
 
-      <div className={styles.mensajes} ref={lista} aria-live="polite">
+      {/* tabIndex -1: recibe el foco del botón tocado al enviar (enviar) */}
+      <div className={styles.mensajes} ref={lista} aria-live="polite" tabIndex={-1}>
         {vacio && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente}`}>{saludo}</div>
@@ -309,8 +388,8 @@ export default function ChatPrueba({
             )}
           </div>
         )}
-        <MensajesAsistente mensajes={mensajes} onAccion={enviando ? undefined : (txt, accion) => void enviar(txt, accion)} />
-        {enviando && (
+        <MensajesAsistente mensajes={mensajes} onAccion={pendiente ? undefined : (txt, accion) => void enviar(txt, accion)} />
+        {pendiente && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente} ${styles.escribiendo}`} role="status" aria-label={t("asistente.escribiendo")}>
               <span />
@@ -325,7 +404,7 @@ export default function ChatPrueba({
         className={styles.barra}
         onSubmit={(e) => {
           e.preventDefault();
-          void enviar(texto);
+          void enviar(texto, undefined, true);
         }}
       >
         <textarea
@@ -339,7 +418,7 @@ export default function ChatPrueba({
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              void enviar(texto);
+              void enviar(texto, undefined, true);
             }
           }}
         />
