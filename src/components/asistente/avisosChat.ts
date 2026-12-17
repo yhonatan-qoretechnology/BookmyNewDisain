@@ -67,6 +67,15 @@ export function msHastaMananaUtc(ms: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - ms;
 }
 
+/** Cuánto va el reloj del servidor por delante del de este navegador,
+    en ms (negativo si va por detrás): `creado` es la hora a la que el
+    servidor guardó una respuesta y `recibido`, Date.now() aquí al
+    llegar. null si `creado` no se entiende. */
+export function desfaseDelServidor(creado: string, recibido: number): number | null {
+  const servidor = Date.parse(creado);
+  return Number.isFinite(servidor) ? servidor - recibido : null;
+}
+
 /** La cuenta que trae una respuesta del chat, o null si no trae una que
     se pueda enseñar.
     · enviado, recibido: Date.now() al enviar el mensaje y al llegar la
@@ -86,8 +95,7 @@ export function cuentaDeRespuesta(
 ): CuentaRestantes | null {
   const n = restantesDe(valor);
   if (n === null) return null;
-  const servidor = Date.parse(creado);
-  const desfase = Number.isFinite(servidor) ? servidor - recibido : 0;
+  const desfase = desfaseDelServidor(creado, recibido) ?? 0;
   const dia = diaUtc(enviado + desfase);
   return dia === null ? null : { n, tope, dia, desfase };
 }

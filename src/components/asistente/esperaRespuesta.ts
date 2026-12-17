@@ -10,6 +10,9 @@
    él. Mientras tanto, ChatPrueba para los botones de las tarjetas
    y relee la conversación cada poco, para enseñar la respuesta en
    cuanto esté.
+
+   La espera no se apaga nunca callada: acaba cuando llega la
+   respuesta o, al acabar el plazo, con un aviso.
 ============================================================ */
 
 /** Un mensaje del usuario de hace menos de esto aún puede tener la
@@ -31,28 +34,58 @@ export interface Espera {
   hasta: number;
 }
 
+type Mensaje = { id: number; rol: string; createdAt: string };
+
 /** Lo que hay que esperar con la lista que trae el servidor, o null.
     Solo si acaba en un mensaje del usuario ya guardado (el que aún va de
-    camino lleva un id negativo) y reciente. El plazo acaba cuando deja de
-    ser reciente o, como mucho, ESPERA_MAXIMA_MS desde ahora. Si su hora
-    no se entiende, se espera el plazo entero. */
+    camino lleva un id negativo) y reciente.
+    · ahora: Date.now() de este equipo.
+    · desfase: cuánto va el reloj del servidor por delante del de aquí,
+      en ms, como en la cuenta de la cabecera (avisosChat.ts). 0 si van
+      a la par; null si aún no se sabe.
+    Sabiendo la hora del servidor, el plazo acaba cuando el mensaje deja
+    de ser reciente o, como mucho, ESPERA_MAXIMA_MS desde ahora. Sin
+    saberla, su edad se mide con el reloj de aquí, y ese puede ir
+    adelantado: un mensaje de hace segundos parecería a punto de dejar
+    de ser reciente y se dejaría de esperar en mitad de su turno. Por eso
+    entonces se espera ESPERA_MAXIMA_MS entero desde que se ve. Si la
+    hora del mensaje no se entiende, también. */
 export function esperaDeRespuesta(
-  lista: readonly { id: number; rol: string; createdAt: string }[],
-  ahora: number
+  lista: readonly Mensaje[],
+  ahora: number,
+  desfase: number | null = 0
 ): Espera | null {
   const ultimo = lista[lista.length - 1];
   if (!ultimo || ultimo.rol !== "user" || ultimo.id <= 0) return null;
+  const maximo = ahora + ESPERA_MAXIMA_MS;
   const guardado = Date.parse(ultimo.createdAt);
-  const hasta = Number.isFinite(guardado)
-    ? Math.min(guardado + RECIENTE_MS, ahora + ESPERA_MAXIMA_MS)
-    : ahora + ESPERA_MAXIMA_MS;
-  return hasta > ahora ? { id: ultimo.id, hasta } : null;
+  if (!Number.isFinite(guardado)) return { id: ultimo.id, hasta: maximo };
+  /* Cuándo deja de ser reciente, en la hora de aquí */
+  const finReciente = guardado + RECIENTE_MS - (desfase ?? 0);
+  if (finReciente <= ahora) return null;
+  return { id: ultimo.id, hasta: desfase === null ? maximo : Math.min(finReciente, maximo) };
 }
 
-/** La espera tras releer. Si sigue siendo la del mismo mensaje, se queda
-    la de antes: releer no alarga el plazo. */
-export const seguirEsperando = (antes: Espera | null, nueva: Espera | null): Espera | null =>
-  antes && nueva && antes.id === nueva.id ? antes : nueva;
+/** La espera tras releer: la de antes, la nueva (esperaDeRespuesta con
+    la lista releída) y esa lista.
+    · Si es la del mismo mensaje, se queda la de antes: releer no alarga
+      el plazo.
+    · Si ya no hay nada que esperar pero la respuesta del de antes no
+      está en la lista, se sigue esperando hasta su plazo, aunque el
+      mensaje ya no parezca reciente (el reloj de aquí puede ir
+      adelantado). Así la espera solo acaba con la respuesta o con el
+      aviso del final del plazo.
+    Sin la lista solo se puede comparar el mensaje: manda la nueva. */
+export function seguirEsperando(
+  antes: Espera | null,
+  nueva: Espera | null,
+  lista?: readonly Mensaje[]
+): Espera | null {
+  if (!antes) return nueva;
+  if (nueva?.id === antes.id) return antes;
+  const respondida = !lista || lista.some((m) => m.rol === "assistant" && m.id > antes.id);
+  return nueva || respondida ? nueva : antes;
+}
 
 /** Pausa antes de la relectura número `n` (0, 1, 2…). Al principio
     seguido, porque un turno suele durar unos segundos; luego cada vez

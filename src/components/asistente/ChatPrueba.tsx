@@ -35,7 +35,8 @@
    tanto, como en la app, los botones de las tarjetas se paran: el
    de una respuesta anterior iría contra algo que quizá ya cambió.
    Y se relee la conversación cada poco hasta que llegue, un par de
-   minutos como mucho (esperaRespuesta.ts).
+   minutos como mucho (esperaRespuesta.ts). Si no llega, se avisa: la
+   espera no se apaga nunca callada.
 
    Al acabar un envío, el foco vuelve al campo de texto solo si se
    mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
@@ -55,6 +56,7 @@ import {
   avisoDeFalloChat,
   cuentaDeRespuesta,
   cuentaTrasGuardado,
+  desfaseDelServidor,
   restantesVigentes,
   textoRestantesHoy,
   vigilarCuenta,
@@ -155,6 +157,10 @@ export default function ChatPrueba({
     espera.current = e;
     setEsperando(e);
   }, []);
+  /* Cuánto va el reloj del servidor por delante del de aquí, según la
+     última respuesta del chat; null hasta la primera. Con él, la edad de
+     un mensaje que se espera no depende del reloj de este equipo. */
+  const desfaseServidor = useRef<number | null>(null);
 
   /* La conversación de prueba que quedó abierta, si la hay. Si llega
      cuando ya se ha escrito algo, no lo pisa. */
@@ -170,7 +176,7 @@ export default function ChatPrueba({
            Salvo que ya se haya enviado algo desde aquí: eso manda. */
         if (gen === generacion.current) {
           releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
-          fijarEspera(esperaDeRespuesta(c.mensajes, Date.now()));
+          fijarEspera(esperaDeRespuesta(c.mensajes, Date.now(), desfaseServidor.current));
         }
       })
       .catch(() => undefined);
@@ -203,9 +209,10 @@ export default function ChatPrueba({
     }
     ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
     /* Si lo último es del usuario, su respuesta aún no ha llegado. Si ya
-       se esperaba, el plazo sigue siendo el mismo. */
+       se esperaba, se sigue esperando con el mismo plazo mientras su
+       respuesta no esté (seguirEsperando). */
     releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
-    fijarEspera(seguirEsperando(espera.current, esperaDeRespuesta(c.mensajes, Date.now())));
+    fijarEspera(seguirEsperando(espera.current, esperaDeRespuesta(c.mensajes, Date.now(), desfaseServidor.current), c.mensajes));
     const nuevos = c.mensajes.filter((m) => m.id > desde);
     if (relecturaPerdida.current || nuevos.length > esperados) {
       setMensajes(c.mensajes);
@@ -296,6 +303,7 @@ export default function ChatPrueba({
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
         setCuentaRestantes(cuentaDeRespuesta(r.restantesHoy, tope, enviado, Date.now(), r.mensaje.createdAt));
+        desfaseServidor.current = desfaseDelServidor(r.mensaje.createdAt, Date.now()) ?? desfaseServidor.current;
         setMensajes((m) => [...m, r.mensaje]);
         /* Si el servidor lo aceptó, el turno que se esperaba ya acabó */
         fijarEspera(null);
