@@ -414,10 +414,15 @@ export default function ChatPrueba({
       {/* tabIndex 0: recibe el foco del botón tocado al enviar (enviar), y
           con el teclado se llega a ella para desplazarla. Con -1, Tab se
           la saltaría: sin botones dentro, no habría forma de subir por la
-          conversación sin ratón. */}
+          conversación sin ratón.
+          role="log" y un nombre corto: al llegar el foco, el lector de
+          pantalla dice «Conversación de prueba». Sin nombre, leería
+          entera la conversación. Lo nuevo se sigue anunciando. */}
       <div
         className={styles.mensajes}
         ref={lista}
+        role="log"
+        aria-label={t("asistente.conversacionPrueba")}
         aria-live="polite"
         tabIndex={0}
         onScroll={(e) => {

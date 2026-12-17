@@ -3518,6 +3518,7 @@ const es = {
     apagado: "Apagado en la app",
     soloClientes: "Solo para clientes",
     escribiendo: "Escribiendo…",
+    conversacionPrueba: "Conversación de prueba",
     placeholder: "Escribe un mensaje…",
     enviar: "Enviar",
     reiniciar: "Empezar de cero",

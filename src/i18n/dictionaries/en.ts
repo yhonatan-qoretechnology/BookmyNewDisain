@@ -3434,6 +3434,7 @@ const en: Dictionary = {
     apagado: "Off in the app",
     soloClientes: "Clients only",
     escribiendo: "Typing…",
+    conversacionPrueba: "Test conversation",
     placeholder: "Write a message…",
     enviar: "Send",
     reiniciar: "Start over",
