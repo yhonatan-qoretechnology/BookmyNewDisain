@@ -9,6 +9,10 @@
    Se decide con lo que trae la página que se ve (su filtro y su
    total), no con lo escrito ahora: mientras llega la nueva, se
    sigue viendo la anterior.
+
+   Aquí están también las reglas del buscador (busquedaPorAplicar)
+   y de «Limpiar filtros» (hayQueVolverAPedir), para poder probarlas
+   sin navegador.
 ============================================================ */
 
 type Traducir = (clave: string, vars?: Record<string, string | number>) => string;
@@ -65,3 +69,20 @@ export function vacioDeLaTabla(pagina: { filtro: FiltroConversaciones; total: nu
   const conFiltro = vacioConFiltro(pagina.filtro, t);
   return conFiltro ? { tipo: "filtro", ...conFiltro } : { tipo: "vacio", titulo: t("asistente.vacio") };
 }
+
+/** El buscador espera un respiro antes de aplicar lo escrito, y al
+    aplicarlo vuelve a la página 1. Devuelve lo que habrá que aplicar
+    (sin espacios a los lados) o null si ya es la búsqueda aplicada: al
+    montar la página, o justo tras «Limpiar filtros», no hay nada que
+    esperar, y esperar desharía un cambio de página hecho mientras tanto. */
+export function busquedaPorAplicar(escrita: string, aplicada: string): string | null {
+  const e = escrita.trim();
+  return e === aplicada ? null : e;
+}
+
+/** «Limpiar filtros» deja la lista sin búsqueda ni canal, en la página 1.
+    Si ya se pidió así (la recarga falló y se sigue viendo el vacío de
+    antes), poner los mismos valores no pediría nada: hay que volver a
+    pedirla. */
+export const hayQueVolverAPedir = (f: FiltroConversaciones & { pagina: number }): boolean =>
+  !f.q && !f.canal && f.pagina === 1;

@@ -52,7 +52,13 @@ import {
   validarFormulario,
   type FormularioAsistente,
 } from "./formulario";
-import { vacioDeLaTabla, type CanalConversaciones, type VacioTabla } from "./conversaciones";
+import {
+  busquedaPorAplicar,
+  hayQueVolverAPedir,
+  vacioDeLaTabla,
+  type CanalConversaciones,
+  type VacioTabla,
+} from "./conversaciones";
 import styles from "./asistente-bookmy.module.css";
 
 const POR_PAGINA = 15;
@@ -224,14 +230,12 @@ export default function AsistenteBookmyPage() {
   const [canal, setCanal] = useState<CanalConversaciones>("");
   const [pagina, setPagina] = useState(1);
   useEffect(() => {
-    const escrita = qEscrita.trim();
-    /* Ya es la búsqueda aplicada (al montar la página, o «Limpiar
-       filtros» puso las dos a la vez): no hay nada que esperar. Si se
-       esperara, su setPagina(1) desharía un cambio de página hecho
-       mientras tanto. */
-    if (escrita === q) return;
+    /* null: ya es la búsqueda aplicada y no hay nada que esperar (ver
+       busquedaPorAplicar en conversaciones.ts) */
+    const porAplicar = busquedaPorAplicar(qEscrita, q);
+    if (porAplicar === null) return;
     const id = setTimeout(() => {
-      setQ(escrita);
+      setQ(porAplicar);
       setPagina(1);
     }, 350);
     return () => clearTimeout(id);
@@ -260,16 +264,15 @@ export default function AsistenteBookmyPage() {
   const tituloConversaciones = useRef<HTMLSpanElement>(null);
   const alTitulo = () => tituloConversaciones.current?.focus({ preventScroll: true });
   /* Sin búsqueda ni canal, desde la primera página (y sin esperar el
-     respiro). Si la lista ya se pidió así (la recarga falló y se sigue
-     viendo el vacío de antes), poner los mismos valores no pediría nada:
-     se vuelve a pedir. */
+     respiro). Si la lista ya se pidió así, se vuelve a pedir
+     (hayQueVolverAPedir). */
   const limpiarFiltros = () => {
-    const yaSinFiltro = !q && !canal && pagina === 1;
+    const volverAPedir = hayQueVolverAPedir({ q, canal, pagina });
     setQEscrita("");
     setQ("");
     setCanal("");
     setPagina(1);
-    if (yaSinFiltro) void recargarConversaciones();
+    if (volverAPedir) void recargarConversaciones();
     alTitulo();
   };
   /* La página se quedó vacía: a la primera, con el mismo filtro (si ya
