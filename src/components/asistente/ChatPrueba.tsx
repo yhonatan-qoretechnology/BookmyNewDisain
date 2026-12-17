@@ -17,8 +17,10 @@
    Cada respuesta dice cuántos mensajes le quedan hoy a quien
    escribe (el tope por usuario también cuenta los de prueba): se
    enseña en la cabecera, junto a «Modo prueba». Se quita si se
-   guarda otro tope o empieza otro día (UTC), hasta la siguiente
-   respuesta: ya no sería verdad.
+   guarda otro tope o empieza otro día UTC en el servidor, hasta la
+   siguiente respuesta: ya no sería verdad. Va por el reloj del
+   servidor, aunque el de este equipo vaya adelantado o atrasado o
+   se haya dormido (avisosChat.ts).
 
    Pero un fallo aquí (409, 5xx, sin respuesta) no quiere decir que
    el servidor no lo tenga: el turno sigue y guarda el mensaje y su
@@ -39,11 +41,10 @@ import MensajesAsistente from "./MensajesAsistente";
 import { textoDeError } from "./errores";
 import {
   avisoDeFalloChat,
-  diaUtc,
-  msHastaMananaUtc,
-  restantesDe,
+  cuentaDeRespuesta,
   restantesVigentes,
   textoRestantesHoy,
+  vigilarCuenta,
   type CuentaRestantes,
 } from "./avisosChat";
 import styles from "./asistente.module.css";
@@ -97,14 +98,15 @@ export default function ChatPrueba({
   /* Mensajes que le quedan hoy a quien prueba, según la última
      respuesta. Va por persona y día, no por conversación: «Empezar de
      cero» no lo borra. null hasta la primera respuesta que lo traiga.
-     Guarda también el tope al enviar y el día: ver restantesVigentes. */
+     Guarda también el tope al enviar y el día del servidor: ver
+     cuentaDeRespuesta y restantesVigentes. */
   const [cuentaRestantes, setCuentaRestantes] = useState<CuentaRestantes | null>(null);
-  /* Al empezar el siguiente día UTC la cuenta caduca: se quita aunque
-     no se toque nada en la página. */
+  /* Cuando empieza el día siguiente en el servidor, la cuenta caduca: se
+     quita aunque no se toque nada en la página, también si el equipo se
+     durmió entre medias (vigilarCuenta). */
   useEffect(() => {
     if (!cuentaRestantes) return;
-    const id = setTimeout(() => setCuentaRestantes(null), msHastaMananaUtc(Date.now()) + 1000);
-    return () => clearTimeout(id);
+    return vigilarCuenta(cuentaRestantes, () => setCuentaRestantes(null));
   }, [cuentaRestantes]);
   const numero = useMemo(() => {
     const f = new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES");
@@ -199,12 +201,12 @@ export default function ChatPrueba({
       enCurso.current = true;
       const gen = ++generacion.current;
       const desde = ultimoId.current;
-      /* El tope y el día (UTC) con que sale el mensaje: el servidor
-         cuenta al recibirlo. Si se guarda otro tope mientras va, o la
-         respuesta llega ya al día siguiente, la cuenta que vuelva ya no
-         vale. */
+      /* El tope con que sale el mensaje y cuándo sale (reloj de aquí): el
+         servidor cuenta al recibirlo, por su día UTC. Si se guarda otro
+         tope mientras va, o allí ya es el día siguiente, la cuenta que
+         vuelva ya no vale (cuentaDeRespuesta, restantesVigentes). */
       const tope = topeUsuarioDia;
-      const dia = diaUtc(Date.now());
+      const enviado = Date.now();
       const provisional: ApiMensajeAsistente = {
         id: idTemporal.current--,
         rol: "user",
@@ -220,8 +222,7 @@ export default function ChatPrueba({
         ultimoId.current = Math.max(ultimoId.current, r.mensaje.id);
         setConversacionId(r.conversacionId);
         setModoPrueba(r.modoPrueba);
-        const n = restantesDe(r.restantesHoy);
-        setCuentaRestantes(n === null ? null : { n, tope, dia });
+        setCuentaRestantes(cuentaDeRespuesta(r.restantesHoy, tope, enviado, Date.now(), r.mensaje.createdAt));
         setMensajes((m) => [...m, r.mensaje]);
         /* Tras un fallo anterior puede faltar aquí la respuesta de aquel
            turno. Esperados: este mensaje y su respuesta; si hay más, manda

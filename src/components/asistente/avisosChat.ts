@@ -1,8 +1,9 @@
 /* ============================================================
    Asistente Bookmy — avisos del chat de prueba
    ------------------------------------------------------------
-   Lógica pura (sin React), aparte de ChatPrueba para poder
-   probarla sola.
+   Sin React, aparte de ChatPrueba para poder probarlo solo. Es
+   lógica pura salvo vigilarCuenta, que usa los temporizadores y
+   los eventos del navegador.
 ============================================================ */
 import { ApiError } from "@/api/http";
 import { textoDeError } from "./errores";
@@ -40,18 +41,25 @@ export function textoRestantesHoy(n: number, t: Traducir, formato: (n: number) =
 export const restantesDe = (valor: unknown): number | null =>
   typeof valor === "number" && Number.isInteger(valor) && valor >= 0 ? valor : null;
 
-/** Lo que dijo la última respuesta de los mensajes que quedan hoy, con
-    el tope por usuario y el día (UTC) que había al enviar el mensaje: el
-    servidor cuenta los de ese día. */
+/** Lo que dijo la última respuesta de los mensajes que quedan hoy. El
+    servidor los cuenta por su día UTC al recibir el mensaje. Se guarda:
+    · tope: el tope por usuario que había al enviar.
+    · dia: ese día UTC del servidor (AAAA-MM-DD).
+    · desfase: cuánto va el reloj del servidor por delante del de este
+      navegador, en ms (negativo si va por detrás). */
 export interface CuentaRestantes {
   n: number;
   tope: number;
   dia: string;
+  desfase: number;
 }
 
-/** El día UTC (AAAA-MM-DD) de un instante: el backend cuenta el tope
-    por usuario por día UTC. */
-export const diaUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+/** El día UTC (AAAA-MM-DD) de un instante, o null si no es una fecha
+    válida. El backend cuenta el tope por usuario por día UTC. */
+export const diaUtc = (ms: number): string | null => {
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
+};
 
 /** Milisegundos que faltan para que empiece el siguiente día UTC. */
 export function msHastaMananaUtc(ms: number): number {
@@ -59,10 +67,61 @@ export function msHastaMananaUtc(ms: number): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - ms;
 }
 
+/** La cuenta que trae una respuesta del chat, o null si no trae una que
+    se pueda enseñar.
+    · enviado, recibido: Date.now() al enviar el mensaje y al llegar la
+      respuesta (el reloj de este navegador).
+    · creado: createdAt de la respuesta, la hora del servidor al guardarla.
+    El reloj de aquí puede ir adelantado o atrasado. Comparando `creado`
+    con `recibido` se sabe cuánto, y la cuenta queda con el día del
+    servidor al recibir el mensaje, que es el que cuenta. Así, si aquí ya
+    es mañana y allí aún no, la cuenta de su día no pasa por la de hoy.
+    Si `creado` no se entiende, manda el reloj de aquí. */
+export function cuentaDeRespuesta(
+  valor: unknown,
+  tope: number,
+  enviado: number,
+  recibido: number,
+  creado: string
+): CuentaRestantes | null {
+  const n = restantesDe(valor);
+  if (n === null) return null;
+  const servidor = Date.parse(creado);
+  const desfase = Number.isFinite(servidor) ? servidor - recibido : 0;
+  const dia = diaUtc(enviado + desfase);
+  return dia === null ? null : { n, tope, dia, desfase };
+}
+
+/** ¿Sigue siendo, en el servidor, el día de la cuenta? */
+export const esDelDia = (c: CuentaRestantes, ahora: number): boolean => c.dia === diaUtc(ahora + c.desfase);
+
 /** La cuenta que se puede enseñar ahora, o null. Deja de valer si el
     tope por usuario ya no es el de cuando se envió (se guardó otro) o si
-    ya es otro día UTC: no se sabe cuántos quedan hasta la siguiente
-    respuesta. */
+    en el servidor ya es otro día UTC: no se sabe cuántos quedan hasta la
+    siguiente respuesta. */
 export function restantesVigentes(c: CuentaRestantes | null, tope: number, ahora: number): number | null {
-  return c && c.tope === tope && c.dia === diaUtc(ahora) ? c.n : null;
+  return c && c.tope === tope && esDelDia(c, ahora) ? c.n : null;
+}
+
+/** Llama a `alCaducar` cuando la cuenta deja de ser del día, aunque no
+    se toque nada en la página. Devuelve cómo dejar de vigilar (para un
+    useEffect).
+    Un temporizador avisa en cuanto empieza el día siguiente en el
+    servidor. Pero con el equipo dormido los temporizadores se paran, y
+    al despertar ese llegaría horas tarde: por eso también se mira cada
+    minuto, al volver a la pestaña y al volver a la ventana. */
+export function vigilarCuenta(c: CuentaRestantes, alCaducar: () => void): () => void {
+  const revisar = () => {
+    if (!esDelDia(c, Date.now())) alCaducar();
+  };
+  const alAcabarElDia = setTimeout(revisar, msHastaMananaUtc(Date.now() + c.desfase) + 1000);
+  const cadaMinuto = setInterval(revisar, 60_000);
+  document.addEventListener("visibilitychange", revisar);
+  window.addEventListener("focus", revisar);
+  return () => {
+    clearTimeout(alAcabarElDia);
+    clearInterval(cadaMinuto);
+    document.removeEventListener("visibilitychange", revisar);
+    window.removeEventListener("focus", revisar);
+  };
 }
