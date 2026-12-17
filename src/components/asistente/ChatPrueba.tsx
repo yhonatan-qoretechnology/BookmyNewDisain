@@ -8,11 +8,12 @@
    cancela citas. Funciona también con el interruptor general
    apagado, para probarlo antes de abrirlo a los clientes.
 
-   Si un envío falla, el mensaje se quita y el texto vuelve al
-   campo. NUNCA se reenvía solo: un turno puede tardar hasta un
-   minuto y medio y, si el anterior sigue en marcha, el backend
-   responde 409 («espera y vuelve a enviarlo», con el texto del
-   panel: el del servidor va en el idioma de la cuenta).
+   Si un envío falla, el mensaje se quita y, si salió del campo de
+   texto, el texto vuelve a él. NUNCA se reenvía solo: un turno
+   puede tardar hasta un minuto y medio y, si el anterior sigue en
+   marcha, el backend responde 409 («espera y vuelve a enviarlo»,
+   con el texto del panel: el del servidor va en el idioma de la
+   cuenta).
 
    Cada respuesta dice cuántos mensajes le quedan hoy a quien
    escribe (el tope por usuario también cuenta los de prueba): se
@@ -28,6 +29,10 @@
    leer): si el mensaje ya estaba guardado, el texto no vuelve al
    campo, para no pagar dos turnos. Y si su respuesta aún no estaba,
    se relee otra vez al acabar el siguiente envío.
+
+   El campo de texto solo lo tocan los envíos hechos desde él. Lo que
+   se manda con una tarjeta o una sugerencia no lo vacía ni escribe
+   en él: lo que quien prueba tenga a medio escribir sigue ahí.
 
    Si la conversación acaba en un mensaje del usuario sin respuesta
    (el chat se abrió a mitad de un turno, o un envío falló aquí pero
@@ -290,10 +295,10 @@ export default function ChatPrueba({
      sería un segundo turno de IA. Y ya cuenta para el tope de hoy: la
      cuenta de la cabecera se pone al día (cuentaTrasGuardado). */
   const revisarTrasFallo = useCallback(
-    async (gen: number, desde: number, enviado: string, accion?: ApiAccionAsistente) => {
+    async (gen: number, desde: number, enviado: string, desdeCampo: boolean, accion?: ApiAccionAsistente) => {
       const r = await releer(gen, desde, 0);
       if (!(r && "nuevos" in r && r.nuevos.some((m) => m.rol === "user" && m.texto === enviado))) return;
-      if (!accion) setTexto((actual) => (actual === enviado ? "" : actual));
+      if (desdeCampo) setTexto((actual) => (actual === enviado ? "" : actual));
       setCuentaRestantes((c) => cuentaTrasGuardado(c, accion?.tipo === "confirmar"));
       toast(t("asistente.llego"));
     },
@@ -301,7 +306,8 @@ export default function ChatPrueba({
   );
 
   /* desdeCampo: se manda desde el campo de texto (Intro o el botón de
-     enviar), no desde una tarjeta ni una sugerencia. */
+     enviar), no desde una tarjeta ni una sugerencia. Solo entonces se
+     vacía el campo (y vuelve el texto si falla): lo demás no lo toca. */
   const enviar = useCallback(
     async (contenido: string, accion?: ApiAccionAsistente, desdeCampo = false) => {
       const limpio = contenido.trim().slice(0, MAX_CARACTERES);
@@ -326,7 +332,7 @@ export default function ChatPrueba({
         createdAt: new Date().toISOString(),
       };
       setMensajes((m) => [...m, provisional]);
-      setTexto("");
+      if (desdeCampo) setTexto("");
       setEnviando(true);
       try {
         const r = await AsistenteApi.chat(limpio, conversacionId, accion);
@@ -343,15 +349,16 @@ export default function ChatPrueba({
            el servidor. */
         if (releerDespues.current) void releer(gen, desde, 2);
       } catch (e) {
-        /* El mensaje no llegó: se quita y el texto vuelve al campo (si no
-           se ha escrito otro mientras tanto). Los botones de las tarjetas
-           vuelven a estar activos para tocarlos otra vez. */
+        /* El mensaje no llegó: se quita y, si salió del campo, el texto
+           vuelve a él (si no se ha escrito otro mientras tanto). Los
+           botones de las tarjetas y las sugerencias vuelven a estar
+           ahí para tocarlos otra vez. */
         setMensajes((m) => m.filter((x) => x.id !== provisional.id));
-        if (!accion) setTexto((actual) => (actual.trim() ? actual : limpio));
+        if (desdeCampo) setTexto((actual) => (actual.trim() ? actual : limpio));
         toast(avisoDeFalloChat(e, t), "error");
         if (pudoLlegar(e)) {
           releerDespues.current = true;
-          void revisarTrasFallo(gen, desde, limpio, accion);
+          void revisarTrasFallo(gen, desde, limpio, desdeCampo, accion);
         }
       } finally {
         enCurso.current = false;
