@@ -3525,6 +3525,7 @@ const es = {
     esperar: "Vas muy rápido. Espera {n} s y vuelve a escribir.",
     ocupado: "Todavía estoy con tu mensaje anterior. Espera un momento y vuelve a enviarlo.",
     llego: "Tu mensaje sí llegó: no hace falta reenviarlo.",
+    sinRespuesta: "No hubo respuesta a tu mensaje. Puedes mandarlo otra vez.",
     sinConexion: "No se pudo conectar con el servidor. Inténtalo de nuevo.",
     errorServidor: "El servidor respondió con un error ({n}). Inténtalo de nuevo.",
     confirmar: "Confirmar",
@@ -3562,7 +3563,7 @@ const es = {
     convTitulo: "Conversaciones",
     convSub: "Lo que hablan los usuarios con el asistente. Se borran solas a los {n} días.",
     convSubUno: "Lo que hablan los usuarios con el asistente. Se borran solas al cabo de {n} día.",
-    buscar: "Buscar por correo, nombre o texto…",
+    buscar: "Buscar correo, nombre o texto…",
     canal: "Canal",
     canalTodos: "App y pruebas",
     canalApp: "App",
@@ -3588,6 +3589,7 @@ const es = {
     /* Lo que usó cada respuesta: también reservas, cancelaciones y
        revisiones, no solo consultas */
     herramientas: "Herramientas: {h}",
+    confirmarRepetido: "Confirmar repetido: no cuenta para el tope del día",
     errorModelo: "El modelo no respondió",
     cerrar: "Cerrar",
     actualizar: "Actualizar",
