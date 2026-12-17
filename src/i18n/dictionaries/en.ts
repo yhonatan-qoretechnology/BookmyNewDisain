@@ -3501,7 +3501,9 @@ const en: Dictionary = {
     paginaVaciaTexto: "There are fewer conversations now, and they no longer reach this page.",
     irPrimeraPagina: "Go to the first page",
     transcripcion: "Conversation with {u}",
-    herramientas: "Looked up: {h}",
+    /* What each reply used: bookings, cancellations and reviews too,
+       not only lookups */
+    herramientas: "Tools: {h}",
     errorModelo: "The model did not reply",
     cerrar: "Close",
     actualizar: "Refresh",

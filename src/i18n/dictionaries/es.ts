@@ -3585,7 +3585,9 @@ const es = {
     paginaVaciaTexto: "Ahora hay menos conversaciones y ya no llegan hasta esta página.",
     irPrimeraPagina: "Ir a la primera página",
     transcripcion: "Conversación con {u}",
-    herramientas: "Consultó: {h}",
+    /* Lo que usó cada respuesta: también reservas, cancelaciones y
+       revisiones, no solo consultas */
+    herramientas: "Herramientas: {h}",
     errorModelo: "El modelo no respondió",
     cerrar: "Cerrar",
     actualizar: "Actualizar",
