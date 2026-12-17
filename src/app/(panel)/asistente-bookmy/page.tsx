@@ -252,10 +252,13 @@ export default function AsistenteBookmyPage() {
     null
   );
   /* Los botones del aviso sin filas desaparecen cuando llega la lista y
-     el foco se iría al principio de la página: pasa al buscador.
-     SearchBox no pasa ref; su input es el único de esta barra. */
-  const barraFiltros = useRef<HTMLDivElement>(null);
-  const alBuscador = () => barraFiltros.current?.querySelector("input")?.focus();
+     el foco se iría al principio de la página: pasa al título
+     «Conversaciones», y el siguiente Tab llega al buscador. Al buscador
+     mismo no: en un móvil, dar el foco a un campo de texto abre el
+     teclado, que taparía la lista que acaba de llegar (y el iPhone,
+     además, amplía la página). Sin mover la página. */
+  const tituloConversaciones = useRef<HTMLSpanElement>(null);
+  const alTitulo = () => tituloConversaciones.current?.focus({ preventScroll: true });
   /* Sin búsqueda ni canal, desde la primera página (y sin esperar el
      respiro). Si la lista ya se pidió así (la recarga falló y se sigue
      viendo el vacío de antes), poner los mismos valores no pediría nada:
@@ -267,14 +270,14 @@ export default function AsistenteBookmyPage() {
     setCanal("");
     setPagina(1);
     if (yaSinFiltro) void recargarConversaciones();
-    alBuscador();
+    alTitulo();
   };
   /* La página se quedó vacía: a la primera, con el mismo filtro (si ya
      se está en ella, se vuelve a pedir). */
   const irPrimeraPagina = () => {
     if (pagina === 1) void recargarConversaciones();
     else setPagina(1);
-    alBuscador();
+    alTitulo();
   };
   const [detalle, setDetalle] = useState<ApiConversacionAsistenteDetalle | null>(null);
 
@@ -659,28 +662,36 @@ export default function AsistenteBookmyPage() {
       </div>
 
       <Panel className={styles.conversaciones} style={{ marginTop: 20 }}>
-        <PanelHead title={t("asistente.convTitulo")} sub={<Sub>{cuenta(config.diasRetencion, "asistente.convSub")}</Sub>} />
-        <div ref={barraFiltros}>
-          <Toolbar>
-            <FilterGroup>
-              <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
-              <FilterSelect
-                value={canal}
-                onChange={(v) => {
-                  setCanal(v as CanalConversaciones);
-                  setPagina(1);
-                }}
-                icon="chat"
-                label={t("asistente.canal")}
-                options={[
-                  { value: "", label: t("asistente.canalTodos") },
-                  { value: "APP", label: t("asistente.canalApp") },
-                  { value: "PRUEBA", label: t("asistente.canalPrueba") },
-                ]}
-              />
-            </FilterGroup>
-          </Toolbar>
-        </div>
+        <PanelHead
+          title={
+            /* Donde va el foco tras los botones del aviso sin filas
+               (alTitulo). Con teclado lleva el anillo de siempre
+               ([tabindex]:focus-visible, globals.css); con ratón o dedo, no. */
+            <span ref={tituloConversaciones} tabIndex={-1}>
+              {t("asistente.convTitulo")}
+            </span>
+          }
+          sub={<Sub>{cuenta(config.diasRetencion, "asistente.convSub")}</Sub>}
+        />
+        <Toolbar>
+          <FilterGroup>
+            <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
+            <FilterSelect
+              value={canal}
+              onChange={(v) => {
+                setCanal(v as CanalConversaciones);
+                setPagina(1);
+              }}
+              icon="chat"
+              label={t("asistente.canal")}
+              options={[
+                { value: "", label: t("asistente.canalTodos") },
+                { value: "APP", label: t("asistente.canalApp") },
+                { value: "PRUEBA", label: t("asistente.canalPrueba") },
+              ]}
+            />
+          </FilterGroup>
+        </Toolbar>
 
         {errorConvs && <AvisoFallo texto={t("asistente.falloConversaciones")} onReintentar={() => void recargarConversaciones()} />}
         {cargandoConvs && !conversaciones && <SkTable cols={5} rows={5} person={0} />}

@@ -189,8 +189,10 @@ button.botonSuave { color: var(--as-mudo); }
    de .usuario, en vez de salirse de la tarjeta. */
 @media (max-width: 720px) { .ultimo { max-width: none; white-space: normal; overflow-wrap: anywhere; } }
 
-/* Sin filas por una búsqueda o un canal: el porqué y, debajo, el botón
-   para quitarlo, centrados como el estado vacío (ver SinFilas). */
+/* Aviso sin filas por un filtro (búsqueda o canal) o por una página que
+   se quedó vacía: el porqué y, debajo, su botón («Limpiar filtros» o
+   «Ir a la primera página»), centrados como el estado vacío (ver
+   AvisoSinFilas en page.tsx). */
 .sinCoincidencias {
   display: flex;
   flex-direction: column;
