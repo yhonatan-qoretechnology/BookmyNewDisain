@@ -64,6 +64,7 @@ import {
   type CuentaRestantes,
 } from "./avisosChat";
 import { REINTENTOS_AL_FINAL, esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
+import { estaAbajo, mismosMensajes, nuevoAlFinal } from "./listaChat";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -190,10 +191,18 @@ export default function ChatPrueba({
   /* Una respuesta en camino: la de este envío o la que se espera. */
   const pendiente = enviando || esperando !== null;
 
-  /* Siempre a la vista lo último. */
+  /* Lo último, a la vista: la lista baja al final si llega algo nuevo
+     abajo (un mensaje enviado, una respuesta) o si ya estaba abajo (así
+     se ve «escribiendo…»). Si quien prueba ha subido a leer, nada más la
+     mueve: ni una relectura sin nada nuevo ni el final de una espera.
+     `abajo` se mide al desplazarla, antes de que cambie lo de dentro. */
+  const abajo = useRef(true);
+  const pintados = useRef<ApiMensajeAsistente[]>([]);
   useEffect(() => {
     const el = lista.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    const nuevo = nuevoAlFinal(pintados.current, mensajes);
+    pintados.current = mensajes;
+    if (el && (nuevo || abajo.current)) el.scrollTop = el.scrollHeight;
   }, [mensajes, pendiente]);
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
@@ -224,7 +233,8 @@ export default function ChatPrueba({
     fijarEspera(seguirEsperando(espera.current, esperaDeRespuesta(c.mensajes, Date.now(), desfaseServidor.current), c.mensajes));
     const nuevos = c.mensajes.filter((m) => m.id > desde);
     if (relecturaPerdida.current || nuevos.length > esperados) {
-      setMensajes(c.mensajes);
+      /* Si son los mismos que ya se ven, la lista se deja como está */
+      setMensajes((actual) => (mismosMensajes(actual, c.mensajes) ? actual : c.mensajes));
       setConversacionId(c.conversacionId);
       setModoPrueba(c.modoPrueba);
     }
@@ -405,7 +415,15 @@ export default function ChatPrueba({
           con el teclado se llega a ella para desplazarla. Con -1, Tab se
           la saltaría: sin botones dentro, no habría forma de subir por la
           conversación sin ratón. */}
-      <div className={styles.mensajes} ref={lista} aria-live="polite" tabIndex={0}>
+      <div
+        className={styles.mensajes}
+        ref={lista}
+        aria-live="polite"
+        tabIndex={0}
+        onScroll={(e) => {
+          abajo.current = estaAbajo(e.currentTarget);
+        }}
+      >
         {vacio && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente}`}>{saludo}</div>
