@@ -36,7 +36,8 @@
    de una respuesta anterior iría contra algo que quizá ya cambió.
    Y se relee la conversación cada poco hasta que llegue, un par de
    minutos como mucho (esperaRespuesta.ts). Si no llega, se avisa: la
-   espera no se apaga nunca callada.
+   espera no se apaga nunca callada. Y si al final no se puede leer, el
+   aviso es el del fallo de conexión: la respuesta puede estar ahí.
 
    Al acabar un envío, el foco vuelve al campo de texto solo si se
    mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
@@ -62,7 +63,7 @@ import {
   vigilarCuenta,
   type CuentaRestantes,
 } from "./avisosChat";
-import { esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
+import { REINTENTOS_AL_FINAL, esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -89,6 +90,10 @@ const idMasAlto = (lista: ApiMensajeAsistente[], desde: number) => lista.reduce(
     marcha), 5xx (un proxy que se cansa antes que el turno) o sin
     respuesta. Un 400, 403 o 429 se rechaza antes de guardar nada. */
 const pudoLlegar = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && (e.status === 409 || e.status >= 500));
+
+/** Lo que trae una relectura: los mensajes nuevos o, si no se pudo
+    leer, el error. No es lo mismo: sin leer no se sabe qué hay. */
+type Relectura = { nuevos: ApiMensajeAsistente[] } | { error: unknown };
 
 export default function ChatPrueba({
   nombre,
@@ -194,19 +199,23 @@ export default function ChatPrueba({
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
      perdió una relectura anterior, manda lo suyo. Devuelve los mensajes
-     posteriores a `desde`, o null si no se pudo leer o ya no toca (otro
-     envío, o se empezó de cero). */
-  const releer = useCallback(async (gen: number, desde: number, esperados: number) => {
-    const c = await AsistenteApi.conversacion().catch(() => null);
+     posteriores a `desde`; el error, si no se pudo leer; o null si ya
+     no toca (otro envío, o se empezó de cero). */
+  const releer = useCallback(async (gen: number, desde: number, esperados: number): Promise<Relectura | null> => {
+    const leida = await AsistenteApi.conversacion().then(
+      (c) => ({ c }),
+      (error: unknown) => ({ error })
+    );
     if (gen !== generacion.current) {
       relecturaPerdida.current = true;
       return null;
     }
-    if (!c) {
+    if ("error" in leida) {
       relecturaPerdida.current = true;
       releerDespues.current = true;
-      return null;
+      return leida;
     }
+    const { c } = leida;
     ultimoId.current = idMasAlto(c.mensajes, ultimoId.current);
     /* Si lo último es del usuario, su respuesta aún no ha llegado. Si ya
        se esperaba, se sigue esperando con el mismo plazo mientras su
@@ -220,34 +229,46 @@ export default function ChatPrueba({
       setModoPrueba(c.modoPrueba);
     }
     relecturaPerdida.current = false;
-    return nuevos;
+    return { nuevos };
   }, [fijarEspera]);
 
   /* Mientras se espera una respuesta, se relee la conversación (solo
      leer) hasta que llegue o pase el plazo; entonces se avisa. No
      mientras se envía: ese envío trae lo suyo, y una relectura a medias
-     quitaría de la vista el mensaje que va de camino. */
+     quitaría de la vista el mensaje que va de camino.
+     Acabado el plazo, una lectura que falla no dice que no haya
+     respuesta: puede estar guardada. Se lee otra vez unas pocas veces
+     y, si sigue sin poderse, se avisa del fallo de conexión. La
+     siguiente vez que se envíe algo se vuelve a leer (releerDespues). */
   useEffect(() => {
     if (!esperando || enviando) return;
     let vivo = true;
     let lecturas = 0;
+    let reintentos = 0;
     let reloj: ReturnType<typeof setTimeout> | undefined;
-    const siguiente = () => {
-      reloj = setTimeout(leer, Math.max(0, Math.min(pausaDeRelectura(lecturas), esperando.hasta - Date.now())));
+    const leerEn = (ms: number) => {
+      reloj = setTimeout(leer, Math.max(0, ms));
     };
     const leer = async () => {
       lecturas++;
-      await releer(generacion.current, ultimoId.current, 0);
+      const r = await releer(generacion.current, ultimoId.current, 0);
       /* Llegó (o ya se espera otra cosa), o el chat ya no la espera */
       if (!vivo || espera.current !== esperando) return;
-      if (Date.now() >= esperando.hasta) {
-        fijarEspera(null);
-        toast(t("asistente.sinRespuesta"), "error");
+      const queda = esperando.hasta - Date.now();
+      if (queda > 0) {
+        leerEn(Math.min(pausaDeRelectura(lecturas), queda));
         return;
       }
-      siguiente();
+      /* Acabó el plazo. Si no se pudo leer, no se sabe si llegó: otra vez */
+      const leida = r !== null && "nuevos" in r;
+      if (!leida && reintentos < REINTENTOS_AL_FINAL) {
+        leerEn(pausaDeRelectura(reintentos++));
+        return;
+      }
+      fijarEspera(null);
+      toast(r && "error" in r ? textoDeError(r.error, t) : t("asistente.sinRespuesta"), "error");
     };
-    siguiente();
+    leerEn(Math.min(pausaDeRelectura(0), esperando.hasta - Date.now()));
     return () => {
       vivo = false;
       clearTimeout(reloj);
@@ -260,8 +281,8 @@ export default function ChatPrueba({
      cuenta de la cabecera se pone al día (cuentaTrasGuardado). */
   const revisarTrasFallo = useCallback(
     async (gen: number, desde: number, enviado: string, accion?: ApiAccionAsistente) => {
-      const nuevos = await releer(gen, desde, 0);
-      if (!nuevos?.some((m) => m.rol === "user" && m.texto === enviado)) return;
+      const r = await releer(gen, desde, 0);
+      if (!(r && "nuevos" in r && r.nuevos.some((m) => m.rol === "user" && m.texto === enviado))) return;
       if (!accion) setTexto((actual) => (actual === enviado ? "" : actual));
       setCuentaRestantes((c) => cuentaTrasGuardado(c, accion?.tipo === "confirmar"));
       toast(t("asistente.llego"));

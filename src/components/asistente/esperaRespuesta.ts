@@ -12,7 +12,9 @@
    cuanto esté.
 
    La espera no se apaga nunca callada: acaba cuando llega la
-   respuesta o, al acabar el plazo, con un aviso.
+   respuesta o, al acabar el plazo, con un aviso. Si entonces no se
+   puede leer la conversación, el aviso es el del fallo de conexión,
+   no «no hubo respuesta»: la respuesta puede estar guardada.
 ============================================================ */
 
 /** Un mensaje del usuario de hace menos de esto aún puede tener la
@@ -26,6 +28,11 @@ export const RECIENTE_MS = 5 * 60_000;
     empezó antes y acaba en unos 90 s como mucho (el cerrojo del backend
     caduca a los 2 min). Esto no depende del reloj de este equipo. */
 export const ESPERA_MAXIMA_MS = 2 * 60_000;
+
+/** Acabado el plazo, si la relectura falla no se sabe si la respuesta
+    llegó: se vuelve a leer hasta estas veces más (con pausaDeRelectura)
+    antes de avisar del fallo de conexión. */
+export const REINTENTOS_AL_FINAL = 3;
 
 /** La respuesta que se espera: la del mensaje `id` del usuario, como
     mucho hasta `hasta` (Date.now() de este equipo). */
