@@ -153,10 +153,14 @@
 }
 @media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
 
+/* Puede llevar lo que buscó el usuario (buscar «…»). Una palabra larga
+   sin espacios, como un enlace pegado, se parte igual que en las
+   burbujas, en vez de sacar la línea de la transcripción. */
 .herramientas {
   font-size: 11.5px;
   color: var(--as-mudo);
   padding-left: 4px;
+  overflow-wrap: anywhere;
 }
 
 /* ── Arranque ───────────────────────────────────────────────── */

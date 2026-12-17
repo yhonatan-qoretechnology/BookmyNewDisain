@@ -184,7 +184,10 @@ button.botonSuave { color: var(--as-mudo); }
   white-space: nowrap;
   color: var(--as-mudo);
 }
-@media (max-width: 720px) { .ultimo { max-width: none; white-space: normal; } }
+/* En móvil la fila es una tarjeta y el texto ya no se corta con «…».
+   Una palabra larga, como un enlace pegado, se parte igual que el correo
+   de .usuario, en vez de salirse de la tarjeta. */
+@media (max-width: 720px) { .ultimo { max-width: none; white-space: normal; overflow-wrap: anywhere; } }
 
 /* Sin filas por una búsqueda o un canal: el porqué y, debajo, el botón
    para quitarlo, centrados como el estado vacío (ver SinFilas). */
