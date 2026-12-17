@@ -222,6 +222,10 @@
 }
 .tarjetaResumen { border-color: color-mix(in oklab, var(--accent) 40%, var(--border)); }
 .tarjetaOk { border-color: color-mix(in oklab, var(--green) 55%, var(--border)); }
+/* Lo buscado («Opciones para «…»») o el nombre de un negocio pueden
+   traer una palabra larga sin espacios, como un enlace pegado: se parte
+   donde haga falta en vez de sacar la tarjeta de la transcripción o del
+   chat. Con texto normal, el título queda igual. */
 .tarjetaTitulo {
   display: flex;
   align-items: center;
@@ -229,6 +233,7 @@
   margin: 0;
   font-size: 13.5px;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 .tarjetaTitulo svg, .dato svg, .etiqueta svg { width: 15px; height: 15px; flex: none; }
 .tarjetaOk .tarjetaTitulo svg { color: var(--green); }
@@ -282,6 +287,9 @@
   color: var(--navy-900);
 }
 .valoracion svg { width: 12px; height: 12px; color: var(--amber); fill: currentColor; }
+/* Junto al nombre de la sede: el nombre se parte, la valoración no se
+   encoge (★ 4,9 siempre entero). */
+.tarjetaTitulo .valoracion { flex: none; }
 
 /* Fondo de marca mezclado con la superficie y no --teal-50: con la
    marca QORE en oscuro, --teal-50 es un lila claro y el texto claro

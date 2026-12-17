@@ -23,6 +23,11 @@
   --as-acento: color-mix(in srgb, var(--teal-500) 75%, var(--navy-900));
 }
 
+/* Título de la transcripción, «Conversación con <nombre o correo>»: un
+   correo largo y sin guiones no cabía a 375 px, y la caja del modal, que
+   no se desplaza de lado, lo cortaba. Se parte donde haga falta. */
+.modal h3 { overflow-wrap: anywhere; }
+
 /* Componentes compartidos de esta página que pintan su gris con
    --slate-500 o --slate-300 (4.3:1 y 2.1:1 sobre blanco): las
    cifras (StatCard) y, en Conversaciones, la cabecera de la tabla,
