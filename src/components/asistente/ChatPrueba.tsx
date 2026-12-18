@@ -69,7 +69,7 @@ import {
   type CuentaRestantes,
 } from "./avisosChat";
 import { REINTENTOS_AL_FINAL, esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
-import { estaAbajo, mismosMensajes, nuevoAlFinal } from "./listaChat";
+import { mismosMensajes, nuevoAlFinal, trasDesplazar } from "./listaChat";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -200,14 +200,22 @@ export default function ChatPrueba({
      abajo (un mensaje enviado, una respuesta) o si ya estaba abajo (así
      se ve «escribiendo…»). Si quien prueba ha subido a leer, nada más la
      mueve: ni una relectura sin nada nuevo ni el final de una espera.
-     `abajo` se mide al desplazarla, antes de que cambie lo de dentro. */
+     `abajo` se mide al desplazarla, antes de que cambie lo de dentro.
+     Mientras el chat la baja (desplazamiento suave), sigue contando como
+     abajo: así, si una relectura mete en medio una respuesta que faltaba,
+     la lista sigue bajando hasta el final (trasDesplazar). */
   const abajo = useRef(true);
+  /* Mientras la baja el chat, dónde estaba en el último evento scroll */
+  const bajando = useRef<number | null>(null);
   const pintados = useRef<ApiMensajeAsistente[]>([]);
   useEffect(() => {
     const el = lista.current;
     const nuevo = nuevoAlFinal(pintados.current, mensajes);
     pintados.current = mensajes;
-    if (el && (nuevo || abajo.current)) el.scrollTop = el.scrollHeight;
+    if (!el || !(nuevo || abajo.current)) return;
+    abajo.current = true;
+    bajando.current = el.scrollTop;
+    el.scrollTop = el.scrollHeight;
   }, [mensajes, pendiente]);
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
@@ -433,7 +441,9 @@ export default function ChatPrueba({
         aria-live="polite"
         tabIndex={0}
         onScroll={(e) => {
-          abajo.current = estaAbajo(e.currentTarget);
+          const r = trasDesplazar(e.currentTarget, bajando.current);
+          abajo.current = r.abajo;
+          bajando.current = r.bajando;
         }}
       >
         {vacio && (
