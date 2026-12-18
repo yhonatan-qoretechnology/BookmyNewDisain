@@ -279,6 +279,22 @@ export default function ChatPrueba({
     el.scrollTop = el.scrollHeight;
   }, [mensajes, escribiendo, avisoSinComprobar]);
 
+  /* Si cambia el tamaño de la lista (otro ancho de ventana, girar la
+     tableta), el texto se reparte en otras líneas y el final se aleja.
+     Si estaba abajo, se queda abajo: si no, la última tarjeta y sus
+     botones quedaban fuera de la vista hasta la siguiente respuesta. */
+  useEffect(() => {
+    const el = lista.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observador = new ResizeObserver(() => {
+      if (!abajo.current) return;
+      bajando.current = el.scrollTop;
+      el.scrollTop = el.scrollHeight;
+    });
+    observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
      perdió una relectura anterior, manda lo suyo. Devuelve los mensajes
