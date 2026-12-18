@@ -1,0 +1,37 @@
+/* Indicador de consumo del plan Pro (días usados / restantes) */
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md, 14px);
+  background: var(--surface, transparent);
+}
+.cabecera { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.titulo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--slate-900); }
+.titulo svg { width: 16px; height: 16px; color: var(--teal-600); }
+.cifra { font-size: 15px; font-weight: 800; color: var(--slate-900); }
+.barra {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--slate-100, rgba(0, 0, 0, 0.06));
+  overflow: hidden;
+}
+.relleno {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal-600);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.aviso { background: #d97706; }
+.critico { background: #dc2626; }
+.pie { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--slate-500); }
+.nota { margin: 0; font-size: 13px; color: var(--slate-500); }
+
+@media (prefers-reduced-motion: reduce) {
+  .relleno { transition: none; }
+}

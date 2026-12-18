@@ -1,0 +1,72 @@
+/* Stock → Tiendas online (Amazon, eBay) */
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
+.aviso { color: var(--slate-500); }
+.acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--slate-200, rgba(0, 0, 0, .08));
+  transition: opacity .2s ease;
+}
+.inactiva { opacity: .6; }
+.cardHead { display: flex; align-items: center; gap: 12px; }
+.logo {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+}
+.amazon { background: #232f3e; color: #ff9900; }
+.ebay { background: linear-gradient(135deg, #e53238 0 25%, #0064d2 25% 50%, #f5af02 50% 75%, #86b817 75%); }
+.cardTitulo { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.cardTitulo b { color: var(--navy-900); font-size: 14px; }
+.cardTitulo span {
+  font-size: 12px;
+  color: var(--slate-500);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.estado { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--slate-500); }
+.detalle { margin: 0; font-size: 12px; color: var(--slate-500); line-height: 1.45; }
+.cardPie { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.activa { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--navy-900); }
+
+.fallos {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2, rgba(0, 0, 0, .03));
+  font-size: 12.5px;
+}
+.fallos ul { margin: 8px 0 0; padding-left: 18px; color: var(--slate-500); }
+.fallos code { color: var(--navy-900); }
+
+.fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.nota { margin: 0 0 10px; font-size: 12px; color: var(--slate-500); }
+@media (max-width: 560px) {
+  .fila { grid-template-columns: 1fr; }
+}

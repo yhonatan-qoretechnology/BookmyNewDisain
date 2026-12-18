@@ -1160,3 +1160,26 @@ export const DocumentosApi = {
   /** El archivo, como blob. */
   archivo: (id: number) => http.download(EP.documentoArchivo(id)),
 };
+
+/* ── Qore: tiendas online (Amazon, eBay) ───────────────────
+   Conectar cuentas y sincronizar es del dueño (y del superadmin, que
+   indica la empresa). Las credenciales se mandan una vez y no vuelven. */
+export const MarketplacesApi = {
+  listar: (empresaId?: number) =>
+    http.get<import("./types").ApiMarketplaces>(EP.stockMarketplaces + qs({ empresaId })),
+  mercados: () =>
+    http.get<Record<import("./types").ApiPlataformaMarketplace, { id: string; nombre: string }[]>>(
+      EP.stockMarketplacesMercados,
+    ),
+  crear: (dto: import("./types").CrearCuentaMarketplaceDto) =>
+    http.post<import("./types").ApiCuentaMarketplace>(EP.stockMarketplaces, dto),
+  actualizar: (id: number, dto: Partial<import("./types").CrearCuentaMarketplaceDto> & { activa?: boolean }) =>
+    http.patch<import("./types").ApiCuentaMarketplace>(EP.stockMarketplaceById(id), dto),
+  borrar: (id: number, empresaId?: number) =>
+    http.delete<{ ok: boolean }>(EP.stockMarketplaceById(id) + qs({ empresaId })),
+  sincronizar: (empresaId?: number, cuentaId?: number) =>
+    http.post<import("./types").ApiSyncMarketplaces>(
+      EP.stockMarketplacesSincronizar + qs({ empresaId, cuentaId }),
+      {},
+    ),
+};

@@ -807,6 +807,16 @@ export interface ApiChatContact {
     email: string;
     role: ApiRole;
     fotoPerfil?: string | null;
+    UserData?: { name?: string | null } | null;
+    /** Sede/empresa que lleva y su nombre (admins y empleados) */
+    AdminProfile?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      phone?: string | null;
+      photoUrl?: string | null;
+      sede?: { id: number; nombre: string } | null;
+      empresa?: { id: number; nombre: string } | null;
+    } | null;
   };
 }
 
@@ -1243,6 +1253,8 @@ export interface ApiInsumo {
   publicadoWeb?: boolean;
   subcategoria?: string | null;
   marca?: string | null;
+  /** SKU en Amazon / eBay */
+  sku?: string | null;
   etiqueta?: ApiEtiquetaInsumo | null;
   /** Texto corto de la tarjeta (hasta 500 caracteres) */
   descripcion?: string | null;
@@ -1319,6 +1331,8 @@ export interface FichaWebInsumoDto {
   publicadoWeb?: boolean;
   subcategoria?: string | null;
   marca?: string | null;
+  /** SKU en Amazon / eBay */
+  sku?: string | null;
   etiqueta?: ApiEtiquetaInsumo | null;
   descripcion?: string | null;
   descripcionLarga?: string | null;
@@ -1758,6 +1772,8 @@ export interface ApiMembresiaMia {
   estado: ApiEstadoPlan;
   contratadoManual: boolean;
   proHasta: string | null;
+  /** Inicio del periodo Pro en curso; null si no se sabe (meses regalados) */
+  proDesde?: string | null;
   diasRestantes: number | null;
   porVencer: boolean;
   ciclo: ApiCicloPro | null;
@@ -1984,4 +2000,50 @@ export interface DocumentoDatosDto {
   fechaDocumento?: string | null;
   venceEl?: string | null;
   etiquetas?: string[];
+}
+
+/* ── Qore: tiendas online (Amazon, eBay) ─────────────────── */
+export type ApiPlataformaMarketplace = "AMAZON" | "EBAY";
+
+/** Cuenta conectada (GET /stock/marketplaces). Nunca trae credenciales. */
+export interface ApiCuentaMarketplace {
+  id: number;
+  plataforma: ApiPlataformaMarketplace;
+  alias: string;
+  vendedorId: string;
+  mercado: string;
+  activa: boolean;
+  ultimaSincronizacion: string | null;
+  ultimoResultado: string | null;
+  ultimoOk: boolean | null;
+  createdAt: string;
+}
+
+export interface ApiMarketplaces {
+  cuentas: ApiCuentaMarketplace[];
+  productosConSku: number;
+  productosSinSku: number;
+}
+
+export interface CrearCuentaMarketplaceDto {
+  plataforma: ApiPlataformaMarketplace;
+  alias: string;
+  vendedorId: string;
+  mercado: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  empresaId?: number;
+}
+
+export interface ApiSyncMarketplaces {
+  productos: number;
+  resultados: {
+    cuentaId: number;
+    alias: string;
+    ok: boolean;
+    enviados: number;
+    fallidos: { sku: string; error: string }[];
+    error?: string;
+  }[];
 }

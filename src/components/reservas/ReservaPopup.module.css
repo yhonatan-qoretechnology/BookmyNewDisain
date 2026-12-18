@@ -17,13 +17,18 @@
 }
 /* Entrada y salida las anima AnimatePresence en ReservaPopupContext */
 
+/* El texto va en blanco: TODOS los estados necesitan fondo de color. Sin él
+   (confirmada, noShow) quedaba blanco sobre blanco en modo claro. */
 .header {
   padding: 24px 24px 20px; color: #fff;
+  background: var(--grad-navy);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
 }
 .atendida  { background: var(--grad-teal); }
 .pendiente { background: var(--grad-amber); }
 .cancelado { background: var(--grad-red); }
+.confirmada { background: var(--grad-blue); }
+.noShow    { background: var(--grad-coral); }
 
 .headerRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .headerSede { font-size: 13px; opacity: .9; margin-bottom: 4px; }

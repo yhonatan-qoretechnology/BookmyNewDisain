@@ -57,6 +57,7 @@ interface Formulario {
   publicadoWeb: boolean;
   subcategoria: string;
   marca: string;
+  sku: string;
   etiqueta: EtiquetaInsumo | "";
   descripcion: string;
   descripcionLarga: string;
@@ -81,6 +82,7 @@ function aFormulario(i: Insumo | null): Formulario {
     publicadoWeb: i?.publicadoWeb ?? false,
     subcategoria: i?.subcategoria ?? "",
     marca: i?.marca ?? "",
+    sku: i?.sku ?? "",
     etiqueta: i?.etiqueta ?? "",
     descripcion: i?.descripcion ?? "",
     descripcionLarga: i?.descripcionLarga ?? "",
@@ -165,6 +167,7 @@ export default function InsumoModal({
       publicadoWeb: form.publicadoWeb,
       subcategoria: form.subcategoria,
       marca: form.marca,
+      sku: form.sku,
       etiqueta: form.etiqueta || null,
       descripcion: form.descripcion,
       descripcionLarga: form.descripcionLarga,
@@ -325,6 +328,15 @@ export default function InsumoModal({
                 maxLength={60}
                 placeholder={t("stock.brandPlaceholder")}
                 onChange={(e) => set("marca", e.target.value)}
+              />
+            </Field>
+            <Field label={t("stock.sku")} htmlFor="in-sku">
+              <input
+                id="in-sku"
+                value={form.sku}
+                maxLength={60}
+                placeholder={t("stock.skuPlaceholder")}
+                onChange={(e) => set("sku", e.target.value)}
               />
             </Field>
             <Field label={t("stock.tag")} htmlFor="in-etiqueta">

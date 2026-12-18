@@ -215,8 +215,6 @@ function aCriterios(f: Form): CriteriosFiltro {
   const c: CriteriosFiltro = {
     sedeId: num(f.sedeId),
     genero: f.genero || undefined,
-    edadMin: num(f.edadMin),
-    edadMax: num(f.edadMax),
     cumpleMes: f.cumpleMes === "" ? undefined : Number(f.cumpleMes),
     cumpleHoy: f.cumpleHoy || undefined,
     ciudad: f.ciudad.trim() || undefined,
@@ -349,12 +347,9 @@ export function FiltroBuilder({
                   <option value="en">{t("marketing.idioma_en")}</option>
                 </select>
               </Field>
-              <Field label={t("marketing.edadMin")} htmlFor="fb-edadmin">
-                <input id="fb-edadmin" className={styles.input} type="number" min={0} max={120} value={form.edadMin} onChange={(e) => set("edadMin", e.target.value)} />
-              </Field>
-              <Field label={t("marketing.edadMax")} htmlFor="fb-edadmax">
-                <input id="fb-edadmax" className={styles.input} type="number" min={0} max={120} value={form.edadMax} onChange={(e) => set("edadMax", e.target.value)} />
-              </Field>
+              {/* Sin rango de edades: se escribían edades sin sentido. Para la edad
+                  se filtra por cumpleaños; los filtros viejos con edad se siguen
+                  leyendo, pero al editarlos se quita. */}
             </div>
           </div>
 

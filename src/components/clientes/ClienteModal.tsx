@@ -13,7 +13,7 @@
 ============================================================ */
 import { useEffect, useState } from "react";
 import type { ApiClient, ApiClientState } from "@/api/types";
-import { ClientesController } from "@/controllers/CrudControllers";
+import { ClientesController, GENEROS_CLIENTE } from "@/controllers/CrudControllers";
 import { ImagenesApi } from "@/api/modules";
 import { fotoUrl, initials } from "@/constants";
 import { useI18n } from "@/i18n";
@@ -324,7 +324,16 @@ export default function ClienteModal({
                 </label>
                 <label className={styles.campo}>
                   <span>{t("clientes.gender")}</span>
-                  <input value={form.gender} onChange={(e) => set("gender", e.target.value)} />
+                  {/* Lista cerrada: el texto libre («mujer», «F»…) rompía el filtro por género */}
+                  <select value={form.gender} onChange={(e) => set("gender", e.target.value)}>
+                    <option value="">{t("clientes.genderUnspecified")}</option>
+                    {GENEROS_CLIENTE.map((g) => (
+                      <option key={g} value={g}>{t(`clientes.genders.${g}`)}</option>
+                    ))}
+                    {form.gender && !(GENEROS_CLIENTE as readonly string[]).includes(form.gender) && (
+                      <option value={form.gender}>{form.gender}</option>
+                    )}
+                  </select>
                 </label>
                 <label className={styles.campo}>
                   <span>{t("clientes.birthdate")}</span>

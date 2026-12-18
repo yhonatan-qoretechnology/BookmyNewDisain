@@ -3,9 +3,10 @@
    Sedes — locales de la marca (View, solo superadmin)
 ============================================================ */
 import { MAX_ARCHIVOS_SEDE } from "@/api/modules";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SedesController } from "@/controllers/CrudControllers";
+import { AdministradoresController } from "@/controllers/AdministradoresController";
 import { useData } from "@/hooks/useData";
 import { useUi } from "@/context/UiContext";
 import { useSession } from "@/context/SessionContext";
@@ -54,6 +55,22 @@ export default function SedesPage() {
     [session?.role, session?.negocioId],
     null
   );
+  /* Administradores de cada sede: el dueño ve quién lleva cada una y
+     puede asignar uno nuevo desde aquí. */
+  const puedeAsignar = session?.role === "owner" || session?.role === "superadmin";
+  const { data: admins } = useData(
+    () => (puedeAsignar ? AdministradoresController.getAll([], new Map()) : Promise.resolve([])),
+    [puedeAsignar, session?.negocioId],
+    []
+  );
+  const adminsPorSede = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const a of admins) {
+      if (a.rol !== "admin" || !a.sedeId) continue;
+      m.set(a.sedeId, [...(m.get(a.sedeId) ?? []), a.nombre]);
+    }
+    return m;
+  }, [admins]);
   const enLimite = !!plazas && plazas.limite != null && plazas.usadas >= plazas.limite;
   const { data: lista, loading: cargando, reload } = useData(
     () => SedesController.search(search, session?.negocioId || ""),
@@ -145,6 +162,14 @@ export default function SedesPage() {
                   <Tag>{t("sedes.team", { n: s.equipo })}</Tag>
                   <Badge kind={s.activa ? "activo" : "inactivo"}>{s.activa ? t("sedes.open") : t("sedes.closed")}</Badge>
                 </TagRow>
+                {puedeAsignar && (
+                  <Muted>
+                    <Icon name="shield" />{" "}
+                    {(adminsPorSede.get(String(s.id)) ?? []).length > 0
+                      ? t("sedes.adminsDe", { nombres: (adminsPorSede.get(String(s.id)) ?? []).join(", ") })
+                      : t("sedes.sinAdmin")}
+                  </Muted>
+                )}
                 {/* Estas imágenes son las que se ven al elegir sede en una reserva */}
                 <ImageGallery
                   label={t("imagen.imagenSede")}
@@ -174,6 +199,7 @@ export default function SedesPage() {
                     <MenuAcciones
                       etiqueta={t("sedes.masAcciones", { nombre: s.nombre })}
                       acciones={[
+                        ...(puedeAsignar ? [{ etiqueta: t("sedes.agregarAdmin"), icono: "shield" as const, onClick: () => router.push(`${ROUTES.administradores}?sede=${s.id}`) }] : []),
                         { etiqueta: t("empresaSedes.viewProfesionales"), icono: "team", onClick: () => setProfesionalesDe({ id: s.id, nombre: s.nombre }) },
                         { etiqueta: t("empresaSedes.viewResenas"), icono: "star", onClick: () => setResenasDe({ id: s.id, nombre: s.nombre }) },
                         { etiqueta: t("common.delete"), icono: "trash", peligro: true, onClick: () => eliminar(s.id, s.nombre) },
