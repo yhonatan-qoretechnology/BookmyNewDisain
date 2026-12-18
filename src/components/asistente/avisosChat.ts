@@ -13,6 +13,14 @@ type Traducir = (clave: string, vars?: Record<string, string | number>) => strin
 /** Si el 429 no dice cuánto esperar. */
 const ESPERA_POR_DEFECTO = 10;
 
+/** ¿Pudo llegar al servidor aunque aquí fallara? 409 (otro turno en
+    marcha), 5xx (un proxy que se cansa antes que el turno) o sin
+    respuesta (TypeError). Entonces el aviso del fallo espera a releer la
+    conversación (comprobarEnvio, esperaRespuesta.ts). Un 400, 403 o 429
+    se rechaza antes de guardar nada: el aviso va enseguida. */
+export const pudoLlegar = (e: unknown): boolean =>
+  e instanceof TypeError || (e instanceof ApiError && (e.status === 409 || e.status >= 500));
+
 /** El aviso cuando un envío falla:
     · 429: los segundos que diga el servidor (retryAfterSeconds).
     · 409: otro turno de esta conversación sigue en marcha. Siempre el

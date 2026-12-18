@@ -3528,6 +3528,7 @@ const es = {
     llego: "Tu mensaje sí llegó: no hace falta reenviarlo.",
     sinRespuesta: "No hubo respuesta a tu mensaje. Puedes mandarlo otra vez.",
     sinComprobar: "No se pudo comprobar si hubo respuesta. Tu mensaje sí llegó: no hace falta reenviarlo.",
+    sinComprobarEnvio: "No se pudo comprobar si tu mensaje llegó. No lo reenvíes aún: el chat lo sigue comprobando.",
     sinConexion: "No se pudo conectar con el servidor. Inténtalo de nuevo.",
     errorServidor: "El servidor respondió con un error ({n}). Inténtalo de nuevo.",
     confirmar: "Confirmar",

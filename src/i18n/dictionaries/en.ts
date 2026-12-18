@@ -3444,6 +3444,7 @@ const en: Dictionary = {
     llego: "Your message did get through: no need to send it again.",
     sinRespuesta: "Your message got no answer. You can send it again.",
     sinComprobar: "Could not check whether there was an answer. Your message did get through: no need to send it again.",
+    sinComprobarEnvio: "Could not check whether your message got through. Don't send it again yet: the chat is still checking.",
     sinConexion: "Could not reach the server. Try again.",
     errorServidor: "The server returned an error ({n}). Try again.",
     confirmar: "Confirm",

@@ -41,6 +41,18 @@ describe("cuentaDeRespuesta: la cuenta de la cabecera va por el día del servido
   });
 });
 
+describe("pudoLlegar: si un envío que falla pudo llegar al servidor, el aviso espera a releer", () => {
+  test("sin respuesta (TypeError), 409 y 5xx: pudo llegar", () => {
+    assert.equal(A.pudoLlegar(new TypeError("Failed to fetch")), true);
+    for (const status of [409, 500, 502, 503, 504]) assert.equal(A.pudoLlegar(new ApiError(status, "HTTP " + status)), true, String(status));
+  });
+
+  test("400, 403 y 429 los rechaza el servidor antes de guardar nada: el aviso va enseguida, como siempre", () => {
+    for (const status of [400, 401, 403, 404, 429]) assert.equal(A.pudoLlegar(new ApiError(status, "HTTP " + status)), false, String(status));
+    assert.equal(A.pudoLlegar(new Error("otra cosa")), false);
+  });
+});
+
 describe("avisoDeFalloChat: el aviso cuando un envío falla", () => {
   test("429: los segundos que diga el servidor (redondeados hacia arriba), o 10", () => {
     const t = traductor(es);
@@ -74,5 +86,15 @@ describe("textos de los avisos, en es y en", () => {
       assert.notEqual(dic.asistente.sinComprobar, dic.asistente.sinConexion);
       assert.notEqual(dic.asistente.sinComprobar, dic.asistente.sinRespuesta);
     }
+  });
+
+  test("si no se puede comprobar un envío que falló, el aviso no lo da por llegado ni invita a reenviar", () => {
+    assert.equal(es.asistente.sinComprobarEnvio, "No se pudo comprobar si tu mensaje llegó. No lo reenvíes aún: el chat lo sigue comprobando.");
+    assert.equal(en.asistente.sinComprobarEnvio, "Could not check whether your message got through. Don't send it again yet: the chat is still checking.");
+    for (const dic of [es, en]) {
+      for (const otra of ["sinComprobar", "sinConexion", "sinRespuesta", "llego"]) assert.notEqual(dic.asistente.sinComprobarEnvio, dic.asistente[otra], otra);
+    }
+    assert.doesNotMatch(es.asistente.sinComprobarEnvio, /sí llegó|Inténtalo de nuevo|Puedes mandarlo/);
+    assert.doesNotMatch(en.asistente.sinComprobarEnvio, /did get through|Try again|You can send it/);
   });
 });

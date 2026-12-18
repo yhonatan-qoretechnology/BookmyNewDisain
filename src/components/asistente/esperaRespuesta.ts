@@ -20,6 +20,10 @@
    despacio, hasta que se pueda (pasoTrasReleer). Una lectura que
    se cuelga cuenta como fallida (conPlazo) y no espera al final del
    plazo para avisar: ya tardó PLAZO_LECTURA_MS.
+
+   También decide qué hacer con un envío que falló aquí pero pudo
+   llegar al servidor (comprobarEnvio): hasta leer la conversación no
+   se sabe si lo tiene.
 ============================================================ */
 
 /** Un mensaje del usuario de hace menos de esto aún puede tener la
@@ -170,6 +174,22 @@ export function pasoTrasReleer(e: Espera, lectura: Lectura, ahora: number, lectu
   if (lectura === "leida") return { que: "sinRespuesta" };
   if (reintentos < REINTENTOS_AL_FINAL) return { que: "leer", en: pausaDeRelectura(reintentos), reintento: true };
   return { que: "sinComprobar" };
+}
+
+/** Lo que dice una relectura de un envío que falló aquí pero pudo llegar
+    al servidor (pudoLlegar, avisosChat.ts). Hasta saberlo, ni se quita el
+    mensaje ni se invita a reenviarlo: sería pagar dos turnos.
+    · nuevos: los mensajes posteriores al envío, o null si no se pudo
+      leer (falló o se colgó).
+    · llego: el servidor tiene el mensaje. Se enseña lo guardado y, si
+      falta su respuesta, se espera como siempre.
+    · noLlego: no lo tiene. Solo entonces se avisa del fallo («Inténtalo
+      de nuevo») y vuelven el texto o las tarjetas.
+    · sinComprobar: no se sabe. Los botones siguen parados y se vuelve a
+      leer cada RELEER_SIN_COMPROBAR_MS hasta que se pueda. */
+export function comprobarEnvio(nuevos: readonly { rol: string; texto: string | null }[] | null, texto: string): "llego" | "noLlego" | "sinComprobar" {
+  if (!nuevos) return "sinComprobar";
+  return nuevos.some((m) => m.rol === "user" && m.texto === texto) ? "llego" : "noLlego";
 }
 
 /** El fallo de una relectura que no volvió a tiempo (conPlazo). */

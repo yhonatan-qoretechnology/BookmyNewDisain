@@ -153,6 +153,20 @@
 }
 @media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
 
+/* El aviso «no se pudo comprobar» del chat de prueba, que se queda
+   mientras dure. Texto pequeño en un recuadro de trazos, no una
+   burbuja: no es una respuesta del asistente. */
+.sinComprobar {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in oklab, var(--amber) 55%, var(--border));
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--as-mudo);
+  overflow-wrap: anywhere;
+}
+
 /* Puede llevar lo que buscó el usuario (buscar «…»). Una palabra larga
    sin espacios, como un enlace pegado, se parte igual que en las
    burbujas, en vez de sacar la línea de la transcripción. */

@@ -25,10 +25,14 @@
 
    Pero un fallo aquí (409, 5xx, sin respuesta) no quiere decir que
    el servidor no lo tenga: el turno sigue y guarda el mensaje y su
-   respuesta. Por eso, tras el fallo, se relee la conversación (solo
-   leer): si el mensaje ya estaba guardado, el texto no vuelve al
-   campo, para no pagar dos turnos. Y si su respuesta aún no estaba,
-   se relee otra vez al acabar el siguiente envío.
+   respuesta. Por eso, tras un fallo así, el mensaje sigue a la vista,
+   los botones parados y nada invita a reenviarlo hasta releer la
+   conversación (solo leer). Si el servidor lo tiene, se enseña lo
+   guardado y, si falta la respuesta, se espera. Si no lo tiene, solo
+   entonces se quita, vuelve el texto al campo y se dice «Inténtalo de
+   nuevo». Si no se puede leer, se dice que no se pudo comprobar, sin
+   invitar a reenviar, y se sigue leyendo hasta que se pueda: reenviar
+   a ciegas sería pagar dos turnos.
 
    El campo de texto solo lo tocan los envíos hechos desde él. Lo que
    se manda con una tarjeta o una sugerencia no lo vacía ni escribe
@@ -46,14 +50,14 @@
    invitar a reenviar (el mensaje sí está guardado). Los botones siguen
    parados y se sigue leyendo, despacio, hasta que se pueda. Cada
    relectura tiene un plazo: una conexión colgada no deja la espera sin
-   acabar.
+   acabar. Ese aviso se queda en el chat mientras dure, no solo un
+   momento: explica por qué los botones están parados.
 
    Al acabar un envío, el foco vuelve al campo de texto solo si se
    mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
    móvil sacaría el teclado encima de la respuesta.
 ============================================================ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError } from "@/api/http";
 import { AsistenteApi } from "@/api/modules";
 import type { ApiAccionAsistente, ApiMensajeAsistente } from "@/api/types";
 import { useI18n } from "@/i18n";
@@ -67,6 +71,7 @@ import {
   cuentaDeRespuesta,
   cuentaTrasGuardado,
   desfaseDelServidor,
+  pudoLlegar,
   restantesVigentes,
   textoRestantesHoy,
   vigilarCuenta,
@@ -75,6 +80,8 @@ import {
 import {
   LecturaColgada,
   PLAZO_LECTURA_MS,
+  RELEER_SIN_COMPROBAR_MS,
+  comprobarEnvio,
   conPlazo,
   esperaDeRespuesta,
   pasoTrasReleer,
@@ -106,10 +113,19 @@ const SITUACION: Record<SituacionChat, { clave: string; clase: string }> = {
     de los mensajes guardados crecen: lo que pase de uno ya visto es nuevo. */
 const idMasAlto = (lista: ApiMensajeAsistente[], desde: number) => lista.reduce((max, m) => (m.id > max ? m.id : max), desde);
 
-/** ¿Pudo llegar al servidor aunque aquí fallara? 409 (otro turno en
-    marcha), 5xx (un proxy que se cansa antes que el turno) o sin
-    respuesta. Un 400, 403 o 429 se rechaza antes de guardar nada. */
-const pudoLlegar = (e: unknown) => e instanceof TypeError || (e instanceof ApiError && (e.status === 409 || e.status >= 500));
+/** Un envío que falló aquí pero pudo llegar al servidor (pudoLlegar) y
+    que no se pudo comprobar: no se sabe si lo tiene. Lo que hace falta
+    para acabarlo cuando se pueda leer (trasComprobar): el último id visto
+    al enviar, el texto, de dónde salió, el botón tocado, el error (para
+    el aviso, si no llegó) y el id provisional de su mensaje. */
+type EnvioEnDuda = {
+  desde: number;
+  texto: string;
+  desdeCampo: boolean;
+  accion?: ApiAccionAsistente;
+  error: unknown;
+  provisional: number;
+};
 
 /** Lo que trae una relectura: los mensajes nuevos o, si no se pudo
     leer, el error. No es lo mismo: sin leer no se sabe qué hay. */
@@ -189,6 +205,17 @@ export default function ChatPrueba({
     espera.current = e;
     setEsperando(e);
   }, []);
+  /* Un envío que falló y no se pudo comprobar (EnvioEnDuda). Mientras
+     dure, su mensaje sigue a la vista y no se puede enviar nada: ni
+     tarjetas ni sugerencias ni el campo. Otro envío a ciegas podría ser
+     el mismo turno pagado dos veces. En una ref también, para el
+     candado de enviar: el estado tarda un render. */
+  const enDuda = useRef<EnvioEnDuda | null>(null);
+  const [envioEnDuda, setEnvioEnDuda] = useState<EnvioEnDuda | null>(null);
+  const fijarEnDuda = useCallback((d: EnvioEnDuda | null) => {
+    enDuda.current = d;
+    setEnvioEnDuda(d);
+  }, []);
   /* Cuánto va el reloj del servidor por delante del de aquí, según la
      última respuesta del chat; null hasta la primera. Con él, la edad de
      un mensaje que se espera no depende del reloj de este equipo. */
@@ -214,12 +241,21 @@ export default function ChatPrueba({
       .catch(() => undefined);
   }, [fijarEspera]);
 
-  /* Una respuesta en camino: la de este envío o la que se espera. Los
-     botones de las tarjetas se paran también si la espera acabó sin poder
-     comprobar si llegó: la tarjeta de antes iría contra algo que quizá ya
-     cambió. Pero entonces ya no se dice «escribiendo…»: ese turno acabó. */
-  const pendiente = enviando || esperando !== null;
-  const escribiendo = enviando || (esperando !== null && !esperando.sinComprobar);
+  /* Una respuesta en camino: la de este envío, la que se espera o la de
+     un envío sin comprobar. Los botones de las tarjetas se paran también
+     si no se pudo comprobar si llegó: la tarjeta de antes iría contra algo
+     que quizá ya cambió, o mandaría otra vez lo mismo. Pero entonces ya
+     no se dice «escribiendo…»: lo dice el aviso de debajo. */
+  const pendiente = enviando || esperando !== null || envioEnDuda !== null;
+  const escribiendo = enviando || (esperando !== null && !esperando.sinComprobar && envioEnDuda === null);
+  /* Sin comprobar, el aviso se queda en el chat mientras dure: el toast se
+     va a los 3 s y luego nada explicaba los botones parados. Si no se
+     sabe ni si el envío llegó, no lo da por llegado. */
+  const avisoSinComprobar = envioEnDuda
+    ? t("asistente.sinComprobarEnvio")
+    : esperando?.sinComprobar
+      ? t("asistente.sinComprobar")
+      : null;
 
   /* Lo último, a la vista: la lista baja al final si llega algo nuevo
      abajo (un mensaje enviado, una respuesta) o si ya estaba abajo (así
@@ -241,7 +277,7 @@ export default function ChatPrueba({
     abajo.current = true;
     bajando.current = el.scrollTop;
     el.scrollTop = el.scrollHeight;
-  }, [mensajes, escribiendo]);
+  }, [mensajes, escribiendo, avisoSinComprobar]);
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
@@ -292,9 +328,10 @@ export default function ChatPrueba({
      poderse, se avisa de que no se pudo comprobar. Una lectura colgada
      avisa ya, quede plazo o no. La espera sigue así (sinComprobar): los
      botones parados y una lectura cada poco, hasta que una salga bien;
-     entonces, lo normal. */
+     entonces, lo normal. Tampoco con un envío sin comprobar: sus lecturas
+     ya ponen al día esta espera (releer). */
   useEffect(() => {
-    if (!esperando || enviando) return;
+    if (!esperando || enviando || envioEnDuda) return;
     let vivo = true;
     let lecturas = 0;
     let reintentos = 0;
@@ -328,22 +365,56 @@ export default function ChatPrueba({
       vivo = false;
       clearTimeout(reloj);
     };
-  }, [esperando, enviando, fijarEspera, releer, t, toast]);
+  }, [esperando, enviando, envioEnDuda, fijarEspera, releer, t, toast]);
 
-  /* Tras un fallo: si el mensaje sí se guardó, el texto que volvió al
-     campo se retira (si nadie lo ha tocado) y se avisa: reenviarlo
-     sería un segundo turno de IA. Y ya cuenta para el tope de hoy: la
-     cuenta de la cabecera se pone al día (cuentaTrasGuardado). */
-  const revisarTrasFallo = useCallback(
-    async (gen: number, desde: number, enviado: string, desdeCampo: boolean, accion?: ApiAccionAsistente) => {
-      const r = await releer(gen, desde, 0);
-      if (!(r && "nuevos" in r && r.nuevos.some((m) => m.rol === "user" && m.texto === enviado))) return;
-      if (desdeCampo) setTexto((actual) => (actual === enviado ? "" : actual));
-      setCuentaRestantes((c) => cuentaTrasGuardado(c, accion?.tipo === "confirmar"));
-      toast(t("asistente.llego"));
+  /* Cuando por fin se sabe si el servidor tiene un envío que falló aquí
+     (comprobarEnvio). Si lo tiene, lo guardado ya está en la lista
+     (releer) y, si falta su respuesta, empieza la espera; ya cuenta para
+     el tope de hoy (cuentaTrasGuardado) y se avisa de que llegó. Si no lo
+     tiene, solo ahora se quita su mensaje, vuelve el texto al campo (si
+     salió de él y no se ha escrito otro) y se avisa del fallo, que sí
+     invita a reenviar. */
+  const trasComprobar = useCallback(
+    (d: EnvioEnDuda, nuevos: ApiMensajeAsistente[]) => {
+      if (comprobarEnvio(nuevos, d.texto) === "llego") {
+        setCuentaRestantes((c) => cuentaTrasGuardado(c, d.accion?.tipo === "confirmar"));
+        toast(t("asistente.llego"));
+        return;
+      }
+      setMensajes((m) => m.filter((x) => x.id !== d.provisional));
+      if (d.desdeCampo) setTexto((actual) => (actual.trim() ? actual : d.texto));
+      toast(avisoDeFalloChat(d.error, t), "error");
     },
-    [releer, t, toast]
+    [t, toast]
   );
+
+  /* Un envío sin comprobar: se relee cada RELEER_SIN_COMPROBAR_MS hasta
+     que una lectura salga bien, y entonces lo normal (trasComprobar).
+     Cada lectura tiene su plazo (releer): colgada, cuenta como fallida.
+     Mientras dura no se envía nada; la generación solo cambia al empezar
+     de cero, que quita el envío si sale bien. Si falla, la conversación
+     es la misma y se sigue leyendo con la generación de ahora. */
+  useEffect(() => {
+    if (!envioEnDuda) return;
+    let vivo = true;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const leer = async () => {
+      const r = await releer(generacion.current, envioEnDuda.desde, 0);
+      if (!vivo || enDuda.current !== envioEnDuda) return;
+      /* Sin poder leer, o volvió con «Empezar de cero» a medias: otra vez luego */
+      if (!r || "error" in r) {
+        reloj = setTimeout(leer, RELEER_SIN_COMPROBAR_MS);
+        return;
+      }
+      fijarEnDuda(null);
+      trasComprobar(envioEnDuda, r.nuevos);
+    };
+    reloj = setTimeout(leer, RELEER_SIN_COMPROBAR_MS);
+    return () => {
+      vivo = false;
+      clearTimeout(reloj);
+    };
+  }, [envioEnDuda, fijarEnDuda, releer, trasComprobar]);
 
   /* desdeCampo: se manda desde el campo de texto (Intro o el botón de
      enviar), no desde una tarjeta ni una sugerencia. Solo entonces se
@@ -351,7 +422,7 @@ export default function ChatPrueba({
   const enviar = useCallback(
     async (contenido: string, accion?: ApiAccionAsistente, desdeCampo = false) => {
       const limpio = contenido.trim().slice(0, MAX_CARACTERES);
-      if (!limpio || enCurso.current) return;
+      if (!limpio || enCurso.current || enDuda.current) return;
       enCurso.current = true;
       /* El botón tocado (una tarjeta o una sugerencia) se apaga o
          desaparece al enviar: el foco pasa a la lista, para no perderlo. */
@@ -389,16 +460,27 @@ export default function ChatPrueba({
            el servidor. */
         if (releerDespues.current) void releer(gen, desde, 2);
       } catch (e) {
-        /* El mensaje no llegó: se quita y, si salió del campo, el texto
-           vuelve a él (si no se ha escrito otro mientras tanto). Los
-           botones de las tarjetas y las sugerencias vuelven a estar
-           ahí para tocarlos otra vez. */
-        setMensajes((m) => m.filter((x) => x.id !== provisional.id));
-        if (desdeCampo) setTexto((actual) => (actual.trim() ? actual : limpio));
-        toast(avisoDeFalloChat(e, t), "error");
         if (pudoLlegar(e)) {
+          /* Pudo llegar: hasta saberlo, su mensaje sigue a la vista, los
+             botones parados y nada invita a reenviarlo. Se relee aún «con
+             el envío en marcha» (escribiendo…), con el plazo de releer. */
           releerDespues.current = true;
-          void revisarTrasFallo(gen, desde, limpio, desdeCampo, accion);
+          const d: EnvioEnDuda = { desde, texto: limpio, desdeCampo, accion, error: e, provisional: provisional.id };
+          const r = await releer(gen, desde, 0);
+          if (r && "nuevos" in r) trasComprobar(d, r.nuevos);
+          else if (r) {
+            /* No se pudo leer (falló o se colgó): no se sabe si llegó */
+            fijarEnDuda(d);
+            toast(t("asistente.sinComprobarEnvio"), "error");
+          }
+        } else {
+          /* No llegó (el servidor lo rechazó antes de guardar nada): se
+             quita y, si salió del campo, el texto vuelve a él (si no se ha
+             escrito otro mientras tanto). Los botones de las tarjetas y
+             las sugerencias vuelven a estar ahí para tocarlos otra vez. */
+          setMensajes((m) => m.filter((x) => x.id !== provisional.id));
+          if (desdeCampo) setTexto((actual) => (actual.trim() ? actual : limpio));
+          toast(avisoDeFalloChat(e, t), "error");
         }
       } finally {
         enCurso.current = false;
@@ -406,7 +488,7 @@ export default function ChatPrueba({
         if (desdeCampo) campo.current?.focus({ preventScroll: true });
       }
     },
-    [conversacionId, fijarEspera, releer, revisarTrasFallo, t, toast, topeUsuarioDia]
+    [conversacionId, fijarEnDuda, fijarEspera, releer, t, toast, topeUsuarioDia, trasComprobar]
   );
 
   const reiniciar = async () => {
@@ -421,6 +503,8 @@ export default function ChatPrueba({
       releerDespues.current = false;
       relecturaPerdida.current = false;
       fijarEspera(null);
+      /* Un envío sin comprobar era de la conversación que se cierra */
+      fijarEnDuda(null);
       toast(t("asistente.reiniciado"), "success");
     } catch (e) {
       toast(textoDeError(e, t), "error");
@@ -502,6 +586,13 @@ export default function ChatPrueba({
             </div>
           </div>
         )}
+        {avisoSinComprobar && (
+          <div className={`${styles.fila} ${styles.filaAsistente}`}>
+            <p className={styles.sinComprobar} role="status">
+              {avisoSinComprobar}
+            </p>
+          </div>
+        )}
       </div>
 
       <form
@@ -526,7 +617,7 @@ export default function ChatPrueba({
             }
           }}
         />
-        <button type="submit" className={styles.enviar} disabled={enviando || !texto.trim()} aria-label={t("asistente.enviar")}>
+        <button type="submit" className={styles.enviar} disabled={enviando || envioEnDuda !== null || !texto.trim()} aria-label={t("asistente.enviar")}>
           <Icon name="send" />
         </button>
       </form>

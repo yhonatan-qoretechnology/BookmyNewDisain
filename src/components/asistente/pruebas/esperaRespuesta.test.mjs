@@ -341,6 +341,23 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
   });
 });
 
+describe("comprobarEnvio: un envío que falló aquí pero pudo llegar", () => {
+  test("no se pudo leer: sin comprobar (ni se quita ni se invita a reenviar)", () => {
+    assert.equal(E.comprobarEnvio(null, "A las 17:00 con Lucía"), "sinComprobar");
+  });
+
+  test("el servidor tiene el mensaje (con o sin respuesta): llegó", () => {
+    assert.equal(E.comprobarEnvio([usu(12, AHORA), asis(13, AHORA)], "Mejor el sábado"), "llego");
+    assert.equal(E.comprobarEnvio([usu(12, AHORA)], "Mejor el sábado"), "llego");
+  });
+
+  test("no está: no llegó (solo entonces «Inténtalo de nuevo»); un mensaje del asistente con ese texto no cuenta", () => {
+    assert.equal(E.comprobarEnvio([], "Mejor el sábado"), "noLlego");
+    assert.equal(E.comprobarEnvio([usu(12, AHORA)], "A las 17:00 con Lucía"), "noLlego");
+    assert.equal(E.comprobarEnvio([{ ...asis(13, AHORA), texto: "Mejor el sábado" }], "Mejor el sábado"), "noLlego");
+  });
+});
+
 describe("conPlazo: una relectura colgada cuenta como fallida", () => {
   const nunca = () => new Promise(() => {});
   const tras = (ms, f) => new Promise((ok, mal) => setTimeout(() => f(ok, mal), ms));
