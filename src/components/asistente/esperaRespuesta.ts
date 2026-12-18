@@ -1,8 +1,9 @@
 /* ============================================================
    Asistente Bookmy — la respuesta que aún no ha llegado
    ------------------------------------------------------------
-   Lógica pura (sin React), aparte de ChatPrueba para poder
-   probarla sola.
+   Sin React, aparte de ChatPrueba para poder probarlo solo. Es
+   lógica pura salvo conPlazo, que usa un temporizador. Sus pruebas
+   están en pruebas/esperaRespuesta.test.mjs.
 
    Si la conversación guardada acaba en un mensaje del usuario,
    su respuesta aún no está: el chat se abrió a mitad de un turno,
@@ -13,8 +14,11 @@
 
    La espera no se apaga nunca callada: acaba cuando llega la
    respuesta o, al acabar el plazo, con un aviso. Si entonces no se
-   puede leer la conversación, el aviso es el del fallo de conexión,
-   no «no hubo respuesta»: la respuesta puede estar guardada.
+   puede leer la conversación, no se sabe si la respuesta está
+   guardada: se avisa de eso (el mensaje sí llegó, no hace falta
+   reenviarlo), los botones siguen parados y se sigue leyendo,
+   despacio, hasta que se pueda (pasoTrasReleer). Una lectura que
+   se cuelga cuenta como fallida (conPlazo).
 ============================================================ */
 
 /** Un mensaje del usuario de hace menos de esto aún puede tener la
@@ -30,15 +34,27 @@ export const RECIENTE_MS = 5 * 60_000;
 export const ESPERA_MAXIMA_MS = 2 * 60_000;
 
 /** Acabado el plazo, si la relectura falla no se sabe si la respuesta
-    llegó: se vuelve a leer hasta estas veces más (con pausaDeRelectura)
-    antes de avisar del fallo de conexión. */
+    llegó: se vuelve a leer hasta estas veces más, seguido (con
+    pausaDeRelectura), por si fue un corte de un momento. */
 export const REINTENTOS_AL_FINAL = 3;
 
+/** Si aun así no se puede leer, se sigue leyendo cada esto hasta que se
+    pueda. */
+export const RELEER_SIN_COMPROBAR_MS = 15_000;
+
+/** Lo más que se espera a una relectura. fetch no tiene plazo (http.ts):
+    con la conexión colgada no vuelve nunca, y la espera no acabaría. */
+export const PLAZO_LECTURA_MS = 15_000;
+
 /** La respuesta que se espera: la del mensaje `id` del usuario, como
-    mucho hasta `hasta` (Date.now() de este equipo). */
+    mucho hasta `hasta` (Date.now() de este equipo).
+    sinComprobar: el plazo acabó sin poder leer la conversación; no se
+    sabe si la respuesta llegó. Los botones siguen parados, pero ya no
+    se dice «escribiendo…»: ese turno ya acabó. */
 export interface Espera {
   id: number;
   hasta: number;
+  sinComprobar?: boolean;
 }
 
 type Mensaje = { id: number; rol: string; createdAt: string };
@@ -98,3 +114,74 @@ export function seguirEsperando(
     seguido, porque un turno suele durar unos segundos; luego cada vez
     más espaciado, hasta 15 s. */
 export const pausaDeRelectura = (n: number): number => Math.min(2000 * 1.5 ** n, 15_000);
+
+/** Cómo fue una relectura:
+    · leida: se leyó la conversación.
+    · fallo: no se pudo leer (sin red, un 5xx…).
+    · colgada: no volvió a tiempo (PLAZO_LECTURA_MS). */
+export type Lectura = "leida" | "fallo" | "colgada";
+
+/** Lo siguiente en la espera:
+    · leer: volver a leer dentro de `en` ms. `reintento`: es de los
+      seguidos tras el plazo (cuentan para REINTENTOS_AL_FINAL).
+    · sinComprobar: acabó el plazo y no se puede leer. Se avisa de que no
+      se pudo comprobar y la espera sigue así (Espera.sinComprobar).
+    · sinRespuesta: acabó el plazo y la respuesta no está. Se avisa y la
+      espera acaba. */
+export type Paso = { que: "leer"; en: number; reintento?: boolean } | { que: "sinComprobar" } | { que: "sinRespuesta" };
+
+/** Cuándo leer por primera vez en una espera: enseguida (sin pasar del
+    plazo) o, si ya no se pudo comprobar, despacio. */
+export const primeraRelectura = (e: Espera, ahora: number): number =>
+  e.sinComprobar ? RELEER_SIN_COMPROBAR_MS : Math.max(0, Math.min(pausaDeRelectura(0), e.hasta - ahora));
+
+/** Lo siguiente tras una relectura que no trajo la respuesta (si la
+    trae, la espera acaba sola: seguirEsperando).
+    · lecturas: cuántas van en esta espera, contando esta.
+    · reintentos: cuántas van seguidas tras el plazo sin poder leer.
+    Antes del plazo se vuelve a leer, cada vez más espaciado y sin pasar
+    del plazo. Acabado el plazo:
+    · Si se leyó, no hubo respuesta.
+    · Si no se pudo leer, se reintenta seguido, por si fue un corte de un
+      momento. Una lectura colgada ya tardó PLAZO_LECTURA_MS, más que esos
+      reintentos juntos: no se reintenta seguido.
+    · Si aun así no se puede, sinComprobar. Avisar de que no hubo
+      respuesta sería falso si está guardada, y quien prueba la mandaría
+      otra vez: un segundo turno, quizá contra una tarjeta vieja.
+    Sin comprobar, se lee cada RELEER_SIN_COMPROBAR_MS hasta que se pueda;
+    entonces, lo normal: la respuesta o el aviso de que no la hubo. */
+export function pasoTrasReleer(e: Espera, lectura: Lectura, ahora: number, lecturas: number, reintentos: number): Paso {
+  if (e.sinComprobar) return lectura === "leida" ? { que: "sinRespuesta" } : { que: "leer", en: RELEER_SIN_COMPROBAR_MS };
+  const queda = e.hasta - ahora;
+  if (queda > 0) return { que: "leer", en: Math.min(pausaDeRelectura(lecturas), queda) };
+  if (lectura === "leida") return { que: "sinRespuesta" };
+  if (lectura === "fallo" && reintentos < REINTENTOS_AL_FINAL) return { que: "leer", en: pausaDeRelectura(reintentos), reintento: true };
+  return { que: "sinComprobar" };
+}
+
+/** El fallo de una relectura que no volvió a tiempo (conPlazo). */
+export class LecturaColgada extends Error {
+  constructor(ms: number) {
+    super(`La conversación no llegó en ${ms / 1000} s`);
+    this.name = "LecturaColgada";
+  }
+}
+
+/** La promesa, o el fallo LecturaColgada si no acaba en `ms`. Lo que
+    traiga después ya no cuenta. No la corta: http.ts no deja pasar una
+    señal para cancelar, y esto no cambia lo que comparte el panel. */
+export function conPlazo<T>(promesa: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((ok, mal) => {
+    const reloj = setTimeout(() => mal(new LecturaColgada(ms)), ms);
+    promesa.then(
+      (valor) => {
+        clearTimeout(reloj);
+        ok(valor);
+      },
+      (error: unknown) => {
+        clearTimeout(reloj);
+        mal(error);
+      }
+    );
+  });
+}

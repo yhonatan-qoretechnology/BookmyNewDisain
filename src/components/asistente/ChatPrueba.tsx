@@ -41,8 +41,11 @@
    de una respuesta anterior iría contra algo que quizá ya cambió.
    Y se relee la conversación cada poco hasta que llegue, un par de
    minutos como mucho (esperaRespuesta.ts). Si no llega, se avisa: la
-   espera no se apaga nunca callada. Y si al final no se puede leer, el
-   aviso es el del fallo de conexión: la respuesta puede estar ahí.
+   espera no se apaga nunca callada. Y si al final no se puede leer, no
+   se sabe si llegó: el aviso lo dice, sin invitar a reenviar (el
+   mensaje sí está guardado). Los botones siguen parados y se sigue
+   leyendo, despacio, hasta que se pueda. Cada relectura tiene un plazo:
+   una conexión colgada no deja la espera sin acabar.
 
    Al acabar un envío, el foco vuelve al campo de texto solo si se
    mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
@@ -68,7 +71,17 @@ import {
   vigilarCuenta,
   type CuentaRestantes,
 } from "./avisosChat";
-import { REINTENTOS_AL_FINAL, esperaDeRespuesta, pausaDeRelectura, seguirEsperando, type Espera } from "./esperaRespuesta";
+import {
+  LecturaColgada,
+  PLAZO_LECTURA_MS,
+  conPlazo,
+  esperaDeRespuesta,
+  pasoTrasReleer,
+  primeraRelectura,
+  seguirEsperando,
+  type Espera,
+  type Lectura,
+} from "./esperaRespuesta";
 import { mismosMensajes, nuevoAlFinal, trasDesplazar } from "./listaChat";
 import styles from "./asistente.module.css";
 
@@ -100,6 +113,13 @@ const pudoLlegar = (e: unknown) => e instanceof TypeError || (e instanceof ApiEr
 /** Lo que trae una relectura: los mensajes nuevos o, si no se pudo
     leer, el error. No es lo mismo: sin leer no se sabe qué hay. */
 type Relectura = { nuevos: ApiMensajeAsistente[] } | { error: unknown };
+
+/** Cómo fue una relectura, para la espera. Si ya no tocaba (null),
+    cuenta como fallida: tampoco se sabe qué hay. */
+const comoFue = (r: Relectura | null): Lectura => {
+  if (r && "nuevos" in r) return "leida";
+  return r && r.error instanceof LecturaColgada ? "colgada" : "fallo";
+};
 
 export default function ChatPrueba({
   nombre,
@@ -193,8 +213,12 @@ export default function ChatPrueba({
       .catch(() => undefined);
   }, [fijarEspera]);
 
-  /* Una respuesta en camino: la de este envío o la que se espera. */
+  /* Una respuesta en camino: la de este envío o la que se espera. Los
+     botones de las tarjetas se paran también si la espera acabó sin poder
+     comprobar si llegó: la tarjeta de antes iría contra algo que quizá ya
+     cambió. Pero entonces ya no se dice «escribiendo…»: ese turno acabó. */
   const pendiente = enviando || esperando !== null;
+  const escribiendo = enviando || (esperando !== null && !esperando.sinComprobar);
 
   /* Lo último, a la vista: la lista baja al final si llega algo nuevo
      abajo (un mensaje enviado, una respuesta) o si ya estaba abajo (así
@@ -216,15 +240,17 @@ export default function ChatPrueba({
     abajo.current = true;
     bajando.current = el.scrollTop;
     el.scrollTop = el.scrollHeight;
-  }, [mensajes, pendiente]);
+  }, [mensajes, escribiendo]);
 
   /* Relee la conversación guardada (solo leer: nunca reenvía). Si el
      servidor tiene más mensajes de los esperados desde `desde`, o se
      perdió una relectura anterior, manda lo suyo. Devuelve los mensajes
      posteriores a `desde`; el error, si no se pudo leer; o null si ya
-     no toca (otro envío, o se empezó de cero). */
+     no toca (otro envío, o se empezó de cero).
+     Con plazo (conPlazo): fetch no lo tiene y, con la conexión colgada,
+     la lectura no volvería nunca. Pasado el plazo cuenta como fallida. */
   const releer = useCallback(async (gen: number, desde: number, esperados: number): Promise<Relectura | null> => {
-    const leida = await AsistenteApi.conversacion().then(
+    const leida = await conPlazo(AsistenteApi.conversacion(), PLAZO_LECTURA_MS).then(
       (c) => ({ c }),
       (error: unknown) => ({ error })
     );
@@ -259,10 +285,12 @@ export default function ChatPrueba({
      leer) hasta que llegue o pase el plazo; entonces se avisa. No
      mientras se envía: ese envío trae lo suyo, y una relectura a medias
      quitaría de la vista el mensaje que va de camino.
-     Acabado el plazo, una lectura que falla no dice que no haya
-     respuesta: puede estar guardada. Se lee otra vez unas pocas veces
-     y, si sigue sin poderse, se avisa del fallo de conexión. La
-     siguiente vez que se envíe algo se vuelve a leer (releerDespues). */
+     Lo que toca tras cada relectura lo dice pasoTrasReleer. Acabado el
+     plazo, una lectura que falla no dice que no haya respuesta: puede
+     estar guardada. Se lee otra vez unas pocas veces y, si sigue sin
+     poderse, se avisa de que no se pudo comprobar. La espera sigue así
+     (sinComprobar): los botones parados y una lectura cada poco, hasta
+     que una salga bien; entonces, lo normal. */
   useEffect(() => {
     if (!esperando || enviando) return;
     let vivo = true;
@@ -270,28 +298,27 @@ export default function ChatPrueba({
     let reintentos = 0;
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const leerEn = (ms: number) => {
-      reloj = setTimeout(leer, Math.max(0, ms));
+      reloj = setTimeout(leer, ms);
     };
     const leer = async () => {
       lecturas++;
       const r = await releer(generacion.current, ultimoId.current, 0);
       /* Llegó (o ya se espera otra cosa), o el chat ya no la espera */
       if (!vivo || espera.current !== esperando) return;
-      const queda = esperando.hasta - Date.now();
-      if (queda > 0) {
-        leerEn(Math.min(pausaDeRelectura(lecturas), queda));
-        return;
+      const paso = pasoTrasReleer(esperando, comoFue(r), Date.now(), lecturas, reintentos);
+      if (paso.que === "leer") {
+        if (paso.reintento) reintentos++;
+        leerEn(paso.en);
+      } else if (paso.que === "sinComprobar") {
+        /* Cambia la espera: este efecto vuelve a empezar, ya despacio */
+        fijarEspera({ ...esperando, sinComprobar: true });
+        toast(t("asistente.sinComprobar"), "error");
+      } else {
+        fijarEspera(null);
+        toast(t("asistente.sinRespuesta"), "error");
       }
-      /* Acabó el plazo. Si no se pudo leer, no se sabe si llegó: otra vez */
-      const leida = r !== null && "nuevos" in r;
-      if (!leida && reintentos < REINTENTOS_AL_FINAL) {
-        leerEn(pausaDeRelectura(reintentos++));
-        return;
-      }
-      fijarEspera(null);
-      toast(r && "error" in r ? textoDeError(r.error, t) : t("asistente.sinRespuesta"), "error");
     };
-    leerEn(Math.min(pausaDeRelectura(0), esperando.hasta - Date.now()));
+    leerEn(primeraRelectura(esperando, Date.now()));
     return () => {
       vivo = false;
       clearTimeout(reloj);
@@ -461,7 +488,7 @@ export default function ChatPrueba({
           </div>
         )}
         <MensajesAsistente mensajes={mensajes} onAccion={pendiente ? undefined : (txt, accion) => void enviar(txt, accion)} />
-        {pendiente && (
+        {escribiendo && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente} ${styles.escribiendo}`} role="status" aria-label={t("asistente.escribiendo")}>
               <span />
