@@ -18,7 +18,8 @@
    guardada: se avisa de eso (el mensaje sí llegó, no hace falta
    reenviarlo), los botones siguen parados y se sigue leyendo,
    despacio, hasta que se pueda (pasoTrasReleer). Una lectura que
-   se cuelga cuenta como fallida (conPlazo).
+   se cuelga cuenta como fallida (conPlazo) y no espera al final del
+   plazo para avisar: ya tardó PLAZO_LECTURA_MS.
 ============================================================ */
 
 /** Un mensaje del usuario de hace menos de esto aún puede tener la
@@ -124,11 +125,15 @@ export type Lectura = "leida" | "fallo" | "colgada";
 /** Lo siguiente en la espera:
     · leer: volver a leer dentro de `en` ms. `reintento`: es de los
       seguidos tras el plazo (cuentan para REINTENTOS_AL_FINAL).
-    · sinComprobar: acabó el plazo y no se puede leer. Se avisa de que no
-      se pudo comprobar y la espera sigue así (Espera.sinComprobar).
+    · sinComprobar: no se puede leer (una lectura colgada, o el plazo
+      acabó sin poder leer). Se avisa de que no se pudo comprobar y la
+      espera sigue así (Espera.sinComprobar).
+    · seguir: sin comprobar, una lectura salió bien sin la respuesta y
+      aún queda plazo. La espera vuelve a ser la de siempre: el turno
+      puede seguir en marcha.
     · sinRespuesta: acabó el plazo y la respuesta no está. Se avisa y la
       espera acaba. */
-export type Paso = { que: "leer"; en: number; reintento?: boolean } | { que: "sinComprobar" } | { que: "sinRespuesta" };
+export type Paso = { que: "leer"; en: number; reintento?: boolean } | { que: "sinComprobar" } | { que: "seguir" } | { que: "sinRespuesta" };
 
 /** Cuándo leer por primera vez en una espera: enseguida (sin pasar del
     plazo) o, si ya no se pudo comprobar, despacio. */
@@ -139,23 +144,31 @@ export const primeraRelectura = (e: Espera, ahora: number): number =>
     trae, la espera acaba sola: seguirEsperando).
     · lecturas: cuántas van en esta espera, contando esta.
     · reintentos: cuántas van seguidas tras el plazo sin poder leer.
-    Antes del plazo se vuelve a leer, cada vez más espaciado y sin pasar
-    del plazo. Acabado el plazo:
+    Una lectura colgada da sinComprobar enseguida, quede plazo o no: ya
+    tardó PLAZO_LECTURA_MS, y con la conexión colgada las siguientes
+    también tardarían eso. Sin esto, «escribiendo…» seguía hasta el
+    final del plazo (más de 2 min) sin decir nada.
+    Si no, antes del plazo se vuelve a leer, cada vez más espaciado y sin
+    pasar del plazo. Acabado el plazo:
     · Si se leyó, no hubo respuesta.
     · Si no se pudo leer, se reintenta seguido, por si fue un corte de un
-      momento. Una lectura colgada ya tardó PLAZO_LECTURA_MS, más que esos
-      reintentos juntos: no se reintenta seguido.
+      momento.
     · Si aun así no se puede, sinComprobar. Avisar de que no hubo
       respuesta sería falso si está guardada, y quien prueba la mandaría
       otra vez: un segundo turno, quizá contra una tarjeta vieja.
     Sin comprobar, se lee cada RELEER_SIN_COMPROBAR_MS hasta que se pueda;
-    entonces, lo normal: la respuesta o el aviso de que no la hubo. */
+    entonces, lo normal: si aún queda plazo, se sigue esperando como
+    siempre (seguir); si no, el aviso de que no hubo respuesta. */
 export function pasoTrasReleer(e: Espera, lectura: Lectura, ahora: number, lecturas: number, reintentos: number): Paso {
-  if (e.sinComprobar) return lectura === "leida" ? { que: "sinRespuesta" } : { que: "leer", en: RELEER_SIN_COMPROBAR_MS };
   const queda = e.hasta - ahora;
+  if (e.sinComprobar) {
+    if (lectura !== "leida") return { que: "leer", en: RELEER_SIN_COMPROBAR_MS };
+    return queda > 0 ? { que: "seguir" } : { que: "sinRespuesta" };
+  }
+  if (lectura === "colgada") return { que: "sinComprobar" };
   if (queda > 0) return { que: "leer", en: Math.min(pausaDeRelectura(lecturas), queda) };
   if (lectura === "leida") return { que: "sinRespuesta" };
-  if (lectura === "fallo" && reintentos < REINTENTOS_AL_FINAL) return { que: "leer", en: pausaDeRelectura(reintentos), reintento: true };
+  if (reintentos < REINTENTOS_AL_FINAL) return { que: "leer", en: pausaDeRelectura(reintentos), reintento: true };
   return { que: "sinComprobar" };
 }
 

@@ -41,11 +41,12 @@
    de una respuesta anterior iría contra algo que quizá ya cambió.
    Y se relee la conversación cada poco hasta que llegue, un par de
    minutos como mucho (esperaRespuesta.ts). Si no llega, se avisa: la
-   espera no se apaga nunca callada. Y si al final no se puede leer, no
-   se sabe si llegó: el aviso lo dice, sin invitar a reenviar (el
-   mensaje sí está guardado). Los botones siguen parados y se sigue
-   leyendo, despacio, hasta que se pueda. Cada relectura tiene un plazo:
-   una conexión colgada no deja la espera sin acabar.
+   espera no se apaga nunca callada. Y si no se puede leer (al final, o
+   una lectura se cuelga), no se sabe si llegó: el aviso lo dice, sin
+   invitar a reenviar (el mensaje sí está guardado). Los botones siguen
+   parados y se sigue leyendo, despacio, hasta que se pueda. Cada
+   relectura tiene un plazo: una conexión colgada no deja la espera sin
+   acabar.
 
    Al acabar un envío, el foco vuelve al campo de texto solo si se
    mandó desde él. Tras tocar una tarjeta o una sugerencia, en el
@@ -288,9 +289,10 @@ export default function ChatPrueba({
      Lo que toca tras cada relectura lo dice pasoTrasReleer. Acabado el
      plazo, una lectura que falla no dice que no haya respuesta: puede
      estar guardada. Se lee otra vez unas pocas veces y, si sigue sin
-     poderse, se avisa de que no se pudo comprobar. La espera sigue así
-     (sinComprobar): los botones parados y una lectura cada poco, hasta
-     que una salga bien; entonces, lo normal. */
+     poderse, se avisa de que no se pudo comprobar. Una lectura colgada
+     avisa ya, quede plazo o no. La espera sigue así (sinComprobar): los
+     botones parados y una lectura cada poco, hasta que una salga bien;
+     entonces, lo normal. */
   useEffect(() => {
     if (!esperando || enviando) return;
     let vivo = true;
@@ -313,6 +315,9 @@ export default function ChatPrueba({
         /* Cambia la espera: este efecto vuelve a empezar, ya despacio */
         fijarEspera({ ...esperando, sinComprobar: true });
         toast(t("asistente.sinComprobar"), "error");
+      } else if (paso.que === "seguir") {
+        /* Se pudo leer y aún hay plazo: la espera de siempre */
+        fijarEspera({ id: esperando.id, hasta: esperando.hasta });
       } else {
         fijarEspera(null);
         toast(t("asistente.sinRespuesta"), "error");

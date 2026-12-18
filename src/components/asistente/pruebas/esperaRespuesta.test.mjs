@@ -154,11 +154,17 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
   const espera = { id: 12, hasta: AHORA + 2 * MIN };
 
   test("antes del plazo se vuelve a leer, cada vez más espaciado y sin pasar del plazo, se pueda leer o no", () => {
-    for (const lectura of ["leida", "fallo", "colgada"]) {
+    for (const lectura of ["leida", "fallo"]) {
       assert.deepEqual(E.pasoTrasReleer(espera, lectura, AHORA, 1, 0), { que: "leer", en: 3 * S });
       assert.deepEqual(E.pasoTrasReleer(espera, lectura, AHORA, 3, 0), { que: "leer", en: 6750 });
       assert.deepEqual(E.pasoTrasReleer(espera, lectura, AHORA + 2 * MIN - S, 9, 0), { que: "leer", en: S });
     }
+  });
+
+  test("una lectura colgada da «sin comprobar» enseguida, quede plazo o no: ya tardó PLAZO_LECTURA_MS", () => {
+    assert.deepEqual(E.pasoTrasReleer(espera, "colgada", AHORA + 17 * S, 1, 0), { que: "sinComprobar" });
+    assert.deepEqual(E.pasoTrasReleer(espera, "colgada", AHORA + 2 * MIN - S, 9, 0), { que: "sinComprobar" });
+    assert.deepEqual(E.pasoTrasReleer(espera, "colgada", AHORA + 2 * MIN + 13 * S, 12, 0), { que: "sinComprobar" });
   });
 
   test("acabado el plazo, si se leyó y la respuesta no está: «no hubo respuesta»", () => {
@@ -188,6 +194,12 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
     assert.deepEqual(E.pasoTrasReleer(sinComprobar, "leida", AHORA + 10 * MIN, 50, 0), { que: "sinRespuesta" });
   });
 
+  test("sin comprobar antes del plazo (una lectura colgada): si se vuelve a leer sin la respuesta, la espera sigue como siempre", () => {
+    const sinComprobar = { ...espera, sinComprobar: true };
+    assert.deepEqual(E.pasoTrasReleer(sinComprobar, "leida", AHORA + 40 * S, 1, 0), { que: "seguir" });
+    assert.deepEqual(E.pasoTrasReleer(sinComprobar, "leida", AHORA + 2 * MIN, 1, 0), { que: "sinRespuesta" });
+  });
+
   test("primeraRelectura: a los 2 s, sin pasar del plazo; enseguida si ya pasó; a los 15 s sin comprobar", () => {
     assert.equal(E.primeraRelectura(espera, AHORA), 2 * S);
     assert.equal(E.primeraRelectura(espera, AHORA + 2 * MIN - 500), 500);
@@ -200,7 +212,8 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
      las demás sí. Devuelve los avisos, cuándo se dio cada uno y las
      pausas entre lecturas. Al pasar a sin comprobar, ChatPrueba vuelve a
      empezar la espera: las cuentas de esa vuelta empiezan de cero. */
-  function simular(fallan, { colgadas = false } = {}) {
+  function simular(fallan, { colgadas = false, serie = null } = {}) {
+    const tipoDe = serie || ((n) => (n < fallan ? (colgadas ? "colgada" : "fallo") : "leida"));
     let e = { id: 12, hasta: AHORA + 2 * MIN };
     let t = AHORA;
     let total = 0;
@@ -212,7 +225,7 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
     while (total < 500) {
       t += en;
       pausas.push(en);
-      const lectura = total < fallan ? (colgadas ? "colgada" : "fallo") : "leida";
+      const lectura = tipoDe(total);
       if (lectura === "colgada") t += E.PLAZO_LECTURA_MS;
       total++;
       lecturas++;
@@ -221,9 +234,9 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
         avisos.push({ aviso: "sinRespuesta", t });
         return { avisos, total, pausas };
       }
-      if (paso.que === "sinComprobar") {
-        avisos.push({ aviso: "sinComprobar", t });
-        e = { ...e, sinComprobar: true };
+      if (paso.que === "sinComprobar" || paso.que === "seguir") {
+        avisos.push({ aviso: paso.que, t });
+        e = { id: e.id, hasta: e.hasta, ...(paso.que === "sinComprobar" ? { sinComprobar: true } : {}) };
         lecturas = 0;
         reintentos = 0;
         en = E.primeraRelectura(e, t);
@@ -274,6 +287,33 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
     assert.ok(r.pausas.slice(-5).every((p) => p === 15 * S));
   });
 
+  test("V5-16: la primera relectura bien y las demás colgadas: «sin comprobar» a los 15 s de colgarse, no al final del plazo", () => {
+    const r = simular(0, { serie: (n) => (n === 0 ? "leida" : "colgada") });
+    assert.equal(r.sinAcabar, true);
+    assert.deepEqual(
+      r.avisos.map((a) => a.aviso),
+      ["sinComprobar"]
+    );
+    /* La primera a los 2 s; la segunda a los 5 s se cuelga y a los 20 s cuenta como fallida */
+    assert.equal(r.avisos[0].t, AHORA + 5 * S + E.PLAZO_LECTURA_MS);
+    /* Antes llegaba a los 2 min 13 s: el plazo entero y una lectura colgada más */
+    assert.ok(r.avisos[0].t - (AHORA + 5 * S) <= 20 * S, `${(r.avisos[0].t - AHORA) / S} s`);
+    assert.ok(r.pausas.slice(-5).every((p) => p === 15 * S));
+  });
+
+  test("una lectura colgada y luego la red vuelve antes del plazo sin la respuesta: aviso, la espera de siempre y, al final, «no hubo respuesta»", () => {
+    const r = simular(0, { serie: (n) => (n === 1 ? "colgada" : "leida") });
+    assert.deepEqual(
+      r.avisos.map((a) => a.aviso),
+      ["sinComprobar", "seguir", "sinRespuesta"]
+    );
+    /* Colgada a los 5 s; a los 20 s el aviso; a los 35 s se lee bien y se sigue; a los 2 min, «no hubo respuesta» */
+    assert.deepEqual(
+      r.avisos.map((a) => (a.t - AHORA) / S),
+      [20, 35, 120]
+    );
+  });
+
   test("nunca se dice «no hubo respuesta» sin haber leído, sea cual sea la serie de relecturas", () => {
     const tipos = ["leida", "fallo", "colgada"];
     const series = [[]];
@@ -315,7 +355,9 @@ describe("conPlazo: una relectura colgada cuenta como fallida", () => {
     await assert.rejects(E.conPlazo(Promise.reject(sinRed), 50), (e) => e === sinRed);
   });
 
-  test("si no vuelve nunca, falla con LecturaColgada al pasar el plazo", async () => {
+  /* Con su propio plazo: si conPlazo dejara de rechazar, esta prueba
+     fallaría en vez de quedarse esperando para siempre (R6P-3). */
+  test("si no vuelve nunca, falla con LecturaColgada al pasar el plazo", { timeout: 2000 }, async () => {
     const empieza = Date.now();
     await assert.rejects(E.conPlazo(nunca(), 30), E.LecturaColgada);
     assert.ok(Date.now() - empieza >= 25);
