@@ -351,7 +351,9 @@ button.botonSuave { color: var(--as-mudo); }
   gap: 5px;
   min-width: 0;
   max-width: 240px;
-  overflow-wrap: anywhere;
+  /* break-word y no anywhere: así la columna no se estrecha por debajo de
+     la palabra más larga y «Technology» no se parte en «Technolog / y». */
+  overflow-wrap: break-word;
 }
 /* El plan, como en Empresas: corona y nombre. Con Pro o Platino la
    corona se colorea; el nombre lo dice igual (no solo color). */
