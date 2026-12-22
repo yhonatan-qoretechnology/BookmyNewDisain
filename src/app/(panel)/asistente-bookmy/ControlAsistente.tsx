@@ -3,22 +3,29 @@
    Asistente Bookmy — el control del superadmin
    ------------------------------------------------------------
    La ruta /asistente-bookmy se reparte por rol (page.tsx): esto es
-   lo que ve el SUPER_ADMIN. Es la página de antes tal cual, chat de
-   prueba incluido, hasta que se convierta en solo control. Si se
-   montara para otro rol, no pide nada y vuelve al dashboard.
+   lo que ve el SUPER_ADMIN. Solo control: ya no hay chat de prueba
+   ni modo prueba. Si se montara para otro rol, no pide nada y vuelve
+   al dashboard.
 
-   Cualquier usuario de la app lo enciende o apaga desde sus
-   ajustes; aquí se gobierna para toda la plataforma:
-     · interruptor general, saludo, botones de arranque,
-       indicaciones, topes, retención y modelo;
-     · uso de los últimos 7 días (conversaciones, reservas,
-       mensajes del día frente al tope, tokens);
-     · un chat para probarlo en MODO PRUEBA (no reserva de verdad),
-       que funciona aunque el interruptor general esté apagado;
-     · las conversaciones de los usuarios, para ajustarlo.
+   El asistente tiene dos caras: el de la app, que cada cliente
+   enciende en sus ajustes, y el del panel, que usan el dueño y los
+   administradores de sede con Pro o Platino. Aquí se gobierna para
+   toda la plataforma:
+     · el uso de la IA en la app y en el panel, lado a lado, con el
+       gasto estimado y los mensajes de hoy frente al tope
+       (control/UsoDelAsistente.tsx);
+     · los dos interruptores generales, el nombre, el saludo y los
+       botones de la app, las indicaciones, los topes, la retención
+       y el modelo;
+     · el uso por negocio, con un interruptor para apagárselo a uno
+       solo (control/UsoPorNegocio.tsx);
+     · las conversaciones de la app, del panel y las pruebas antiguas
+       (control/Conversaciones.tsx).
+   Todo se pide a la vez al entrar: los datos de cada tabla van en su
+   hook (control/use*.ts), que se llama aquí arriba.
 
    El formulario solo se guarda si todo vale (formulario.ts): un
-   número vacío ya no se convierte en 1. El interruptor guarda al
+   número vacío ya no se convierte en 1. Cada interruptor guarda al
    momento y no toca lo que haya escrito sin guardar. Una lectura
    que llega tarde no pisa lo que ya se guardó.
 ============================================================ */
@@ -26,26 +33,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROUTES } from "@/constants";
 import { AsistenteApi } from "@/api/modules";
-import type { ApiConfigAsistente, ApiConversacionAsistenteDetalle, ConfigAsistenteDto } from "@/api/types";
+import type { ApiConfigAsistente, ConfigAsistenteDto } from "@/api/types";
 import { useData } from "@/hooks/useData";
 import { useSession } from "@/context/SessionContext";
 import { useUi } from "@/context/UiContext";
 import { useI18n } from "@/i18n";
 import Panel, { PanelHead } from "@/components/ui/Panel";
-import StatCard, { StatGrid } from "@/components/ui/StatCard";
-import DataTable from "@/components/ui/DataTable";
-import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
-import EmptyState from "@/components/ui/EmptyState";
 import Icon from "@/components/ui/Icon";
 import Switch from "@/components/ui/Switch";
-import { SkTable } from "@/components/ui/Skeleton";
-import Toolbar, { SearchBox, FilterGroup, FilterSelect } from "@/components/ui/Toolbar";
-import Modal, { ModalTitle, ModalActions } from "@/components/ui/Modal";
-import ChatPrueba, { type SituacionChat } from "@/components/asistente/ChatPrueba";
-import MensajesAsistente from "@/components/asistente/MensajesAsistente";
 import { falloDeCarga, textoDeError } from "@/components/asistente/errores";
-import chatStyles from "@/components/asistente/asistente.module.css";
 import Esqueleto from "./Esqueleto";
 import {
   LIMITES,
@@ -57,21 +54,26 @@ import {
   validarFormulario,
   type FormularioAsistente,
 } from "./formulario";
-import {
-  busquedaPorAplicar,
-  hayQueVolverAPedir,
-  vacioDeLaTabla,
-  type CanalConversaciones,
-  type VacioTabla,
-} from "./conversaciones";
+import { Sub } from "./control/Avisos";
+import UsoDelAsistente from "./control/UsoDelAsistente";
+import UsoPorNegocio from "./control/UsoPorNegocio";
+import Conversaciones from "./control/Conversaciones";
+import { useUsoPorNegocio } from "./control/useUsoPorNegocio";
+import { useConversaciones } from "./control/useConversaciones";
 import styles from "./asistente-bookmy.module.css";
 
-const POR_PAGINA = 15;
+/** Los días del resumen de las tarjetas de uso. */
+const DIAS_RESUMEN = 7;
 
-/** Cuándo se vuelve a pedir el estado tras cambiar el idioma del panel
-    (ms): pasado un momento y, por si el guardado del idioma tardó, otra
-    vez más tarde. Ver el efecto que lo usa. */
-const RELEER_ESTADO_MS = [1000, 5000];
+/** Los dos interruptores generales: `activo`, el de la app de los
+    clientes, y `activoNegocios`, el del panel de los negocios. */
+type Interruptor = "activo" | "activoNegocios";
+const INTERRUPTORES: Interruptor[] = ["activo", "activoNegocios"];
+const AVISO_INTERRUPTOR: Record<Interruptor, { encendido: string; apagado: string }> = {
+  activo: { encendido: "asistente.encendidoAviso", apagado: "asistente.apagadoAviso" },
+  activoNegocios: { encendido: "asistente.encendidoNegociosAviso", apagado: "asistente.apagadoNegociosAviso" },
+};
+const SIN_GUARDAR: Record<Interruptor, boolean> = { activo: false, activoNegocios: false };
 
 /** Lo escrito en el formulario y la configuración de la que salió.
     Si no coinciden, hay cambios sin guardar y una recarga no los pisa. */
@@ -87,67 +89,34 @@ const edicionDe = (c: ApiConfigAsistente): Edicion => {
 /** ids de ayuda y error para aria-describedby (los vacíos no cuentan) */
 const describe = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(" ") || undefined;
 
-/** Una parte de la página no cargó: se dice en su sitio y se puede reintentar. */
-function AvisoFallo({ texto, onReintentar }: { texto: string; onReintentar: () => void }) {
-  const { t } = useI18n();
-  return (
-    <div className={styles.avisoFallo} role="alert">
-      <span>
-        <Icon name="circle-x" aria-hidden />
-        {texto}
-      </span>
-      <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onReintentar}>
-        <Icon name="refresh" /> {t("asistente.reintentar")}
-      </Button>
-    </div>
-  );
-}
-
-/** Subtítulo de PanelHead con el color de marca legible (el suyo,
-    --teal-600, se queda en 3.45:1 sobre blanco). */
-const Sub = ({ children }: { children: React.ReactNode }) => <span className={styles.sub}>{children}</span>;
-
-/** La tabla de conversaciones sin filas, con el porqué (vacioDeLaTabla):
-    la página se quedó vacía («Ir a la primera página»), nada coincide
-    con la búsqueda o el canal («Limpiar filtros») o aún no hay ninguna.
-    El aviso va en una región role="status" que sigue montada (vacía)
-    mientras hay filas: así un lector de pantalla lo lee cuando aparece.
-    El botón va fuera, para que no se lea como parte del aviso. */
-function AvisoSinFilas({
-  vacio,
-  onLimpiar,
-  onPrimeraPagina,
+/** Un interruptor general con su explicación. La etiqueta da al
+    interruptor (44×24) un área de toque de 44×44; mientras guarda,
+    otro toque no hace nada. */
+function FilaInterruptor({
+  titulo,
+  texto,
+  extra,
+  checked,
+  guardando,
+  onChange,
 }: {
-  vacio: VacioTabla | null;
-  onLimpiar: () => void;
-  onPrimeraPagina: () => void;
+  titulo: string;
+  texto: string;
+  extra: string | null;
+  checked: boolean;
+  guardando: boolean;
+  onChange: (v: boolean) => void;
 }) {
-  const { t } = useI18n();
   return (
-    <div className={vacio && vacio.tipo !== "vacio" ? styles.sinCoincidencias : undefined}>
-      <div role="status">
-        {vacio &&
-          (vacio.tipo === "vacio" ? (
-            <EmptyState icon="chat" title={vacio.titulo} />
-          ) : (
-            <EmptyState
-              icon={vacio.tipo === "filtro" ? "search" : "list"}
-              title={vacio.titulo}
-              message={vacio.texto}
-              style={{ paddingBottom: 16 }}
-            />
-          ))}
-      </div>
-      {vacio?.tipo === "filtro" && (
-        <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onLimpiar}>
-          <Icon name="close" /> {t("asistente.limpiarFiltros")}
-        </Button>
-      )}
-      {vacio?.tipo === "pasada" && (
-        <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={onPrimeraPagina}>
-          <Icon name="chevron-left" /> {t("asistente.irPrimeraPagina")}
-        </Button>
-      )}
+    <div className={styles.filaSwitch}>
+      <span className={styles.switchTexto}>
+        <b>{titulo}</b>
+        <span>{texto}</span>
+        {extra && <span>{extra}</span>}
+      </span>
+      <label className={styles.zonaSwitch} aria-busy={guardando || undefined}>
+        <Switch checked={checked} onChange={onChange} label={titulo} />
+      </label>
     </div>
   );
 }
@@ -224,143 +193,58 @@ export default function ControlAsistente() {
   }, [esSuper, cargarConfig]);
 
   const { data: resumen, error: errorResumen, reload: recargarResumen } = useData(
-    () => (esSuper ? AsistenteApi.resumen(7) : Promise.resolve(null)),
+    () => (esSuper ? AsistenteApi.resumen(DIAS_RESUMEN) : Promise.resolve(null)),
     [esSuper],
     null
   );
-  const { data: estado, reload: recargarEstado } = useData(
-    () => (esSuper ? AsistenteApi.estado() : Promise.resolve(null)),
-    [esSuper],
-    null
-  );
-  /* El saludo y los botones de arranque del chat de prueba llegan del
-     estado, en el idioma de la cuenta si son los de fábrica. Al cambiar
-     el idioma del panel, I18nContext lo guarda en la cuenta a la vez, sin
-     esperar: el estado pedido enseguida aún saldría en el de antes. Por
-     eso se vuelve a pedir pasado un momento (RELEER_ESTADO_MS). */
-  const idiomaDelEstado = useRef(locale);
-  useEffect(() => {
-    if (!esSuper || locale === idiomaDelEstado.current) return;
-    const releer = () => {
-      idiomaDelEstado.current = locale;
-      void recargarEstado();
-    };
-    const relojes = RELEER_ESTADO_MS.map((ms) => setTimeout(releer, ms));
-    return () => relojes.forEach(clearTimeout);
-  }, [esSuper, locale, recargarEstado]);
 
-  /* Conversaciones: búsqueda con un respiro para no pedir en cada tecla */
-  const [qEscrita, setQEscrita] = useState("");
-  const [q, setQ] = useState("");
-  const [canal, setCanal] = useState<CanalConversaciones>("");
-  const [pagina, setPagina] = useState(1);
-  useEffect(() => {
-    /* null: ya es la búsqueda aplicada y no hay nada que esperar (ver
-       busquedaPorAplicar en conversaciones.ts) */
-    const porAplicar = busquedaPorAplicar(qEscrita, q);
-    if (porAplicar === null) return;
-    const id = setTimeout(() => {
-      setQ(porAplicar);
-      setPagina(1);
-    }, 350);
-    return () => clearTimeout(id);
-  }, [qEscrita, q]);
-  /* Cada página trae el filtro con el que se pidió: mientras llega la
-     siguiente se sigue viendo esta, y su vacío se explica con el suyo. */
-  const {
-    data: conversaciones,
-    loading: cargandoConvs,
-    error: errorConvs,
-    reload: recargarConversaciones,
-  } = useData(
-    () =>
-      esSuper
-        ? AsistenteApi.conversaciones({ pagina, limite: POR_PAGINA, canal, q }).then((r) => ({ ...r, filtro: { q, canal } }))
-        : Promise.resolve(null),
-    [esSuper, pagina, canal, q],
-    null
-  );
-  /* Los botones del aviso sin filas desaparecen cuando llega la lista y
-     el foco se iría al principio de la página: pasa al título
-     «Conversaciones», y el siguiente Tab llega al buscador. Al buscador
-     mismo no: en un móvil, dar el foco a un campo de texto abre el
-     teclado, que taparía la lista que acaba de llegar (y el iPhone,
-     además, amplía la página). Sin mover la página. */
-  const tituloConversaciones = useRef<HTMLSpanElement>(null);
-  const alTitulo = () => tituloConversaciones.current?.focus({ preventScroll: true });
-  /* Sin búsqueda ni canal, desde la primera página (y sin esperar el
-     respiro). Si la lista ya se pidió así, se vuelve a pedir
-     (hayQueVolverAPedir). */
-  const limpiarFiltros = () => {
-    const volverAPedir = hayQueVolverAPedir({ q, canal, pagina });
-    setQEscrita("");
-    setQ("");
-    setCanal("");
-    setPagina(1);
-    if (volverAPedir) void recargarConversaciones();
-    alTitulo();
-  };
-  /* La página se quedó vacía: a la primera, con el mismo filtro (si ya
-     se está en ella, se vuelve a pedir). */
-  const irPrimeraPagina = () => {
-    if (pagina === 1) void recargarConversaciones();
-    else setPagina(1);
-    alTitulo();
-  };
-  const [detalle, setDetalle] = useState<ApiConversacionAsistenteDetalle | null>(null);
+  /* Las dos tablas piden sus datos ya, a la vez que la configuración */
+  const negocios = useUsoPorNegocio(esSuper);
+  const conversaciones = useConversaciones(esSuper);
 
   const numero = useMemo(() => new Intl.NumberFormat(locale === "en" ? "en-GB" : "es-ES"), [locale]);
-  const fecha = (iso: string) => {
-    try {
-      return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
-    } catch {
-      return iso;
-    }
-  };
-  /** Singular y plural: la clave `${clave}Uno` es la forma de 1. */
-  const cuenta = (n: number, clave: string) => t(n === 1 ? `${clave}Uno` : clave, { n: numero.format(n) });
 
   /* ── Recargar ─────────────────────────────────────────────── */
   const [actualizando, setActualizando] = useState(false);
   const actualizar = async () => {
     setActualizando(true);
-    const [fallo] = await Promise.all([cargarConfig(), recargarResumen(), recargarEstado(), recargarConversaciones()]);
+    const [fallo] = await Promise.all([cargarConfig(), recargarResumen(), negocios.reload(), conversaciones.reload()]);
     setActualizando(false);
     if (fallo) toast(textoDeError(fallo, t), "error");
   };
   const reintentar = () => {
-    void Promise.all([cargarConfig(), recargarResumen(), recargarEstado(), recargarConversaciones()]);
+    void Promise.all([cargarConfig(), recargarResumen(), negocios.reload(), conversaciones.reload()]);
   };
 
   /* ── Guardar ──────────────────────────────────────────────── */
   const [guardandoForm, setGuardandoForm] = useState(false);
-  const [guardandoActivo, setGuardandoActivo] = useState(false);
+  const [guardandoInterruptor, setGuardandoInterruptor] = useState(SIN_GUARDAR);
 
-  /* El interruptor guarda al momento y SOLO cambia `activo`: lo escrito
-     en el formulario sin guardar se queda como está. Se mueve en el acto
-     y vuelve atrás si el servidor no lo acepta. `activo` es cosa suya:
-     mientras guarda, otro toque no hace nada, y el formulario sabe por
-     `toquesActivo` si lo movió mientras se guardaba lo demás. */
-  const activoGuardando = useRef(false);
-  const toquesActivo = useRef(0);
-  const cambiarActivo = async (activo: boolean) => {
-    if (!config || activoGuardando.current) return;
-    activoGuardando.current = true;
-    toquesActivo.current++;
-    setGuardandoActivo(true);
-    setConfig((c) => (c ? { ...c, activo } : c));
+  /* Cada interruptor guarda al momento y SOLO cambia lo suyo: lo
+     escrito en el formulario sin guardar se queda como está. Se mueve
+     en el acto y vuelve atrás si el servidor no lo acepta. Mientras
+     guarda, otro toque en el mismo no hace nada, y el formulario sabe
+     por `toquesInterruptor` si se movió mientras se guardaba lo demás. */
+  const interruptorEnCurso = useRef({ ...SIN_GUARDAR });
+  const toquesInterruptor = useRef<Record<Interruptor, number>>({ activo: 0, activoNegocios: 0 });
+  const cambiarInterruptor = async (campo: Interruptor, valor: boolean) => {
+    if (!config || interruptorEnCurso.current[campo]) return;
+    interruptorEnCurso.current[campo] = true;
+    toquesInterruptor.current[campo]++;
+    setGuardandoInterruptor((g) => ({ ...g, [campo]: true }));
+    setConfig((c) => (c ? { ...c, [campo]: valor } : c));
+    const dto: ConfigAsistenteDto = campo === "activo" ? { activo: valor } : { activoNegocios: valor };
     try {
-      const r = await guardarEnServidor({ activo });
-      setConfig((c) => (c ? { ...c, activo: r.activo, updatedAt: r.updatedAt } : r));
-      toast(t(r.activo ? "asistente.encendidoAviso" : "asistente.apagadoAviso"), "success");
-      void recargarEstado();
+      const r = await guardarEnServidor(dto);
+      setConfig((c) => (c ? { ...c, [campo]: r[campo], updatedAt: r.updatedAt } : r));
+      toast(t(r[campo] ? AVISO_INTERRUPTOR[campo].encendido : AVISO_INTERRUPTOR[campo].apagado), "success");
     } catch (e) {
-      setConfig((c) => (c ? { ...c, activo: !activo } : c));
+      setConfig((c) => (c ? { ...c, [campo]: !valor } : c));
       toast(textoDeError(e, t), "error");
     } finally {
-      activoGuardando.current = false;
-      toquesActivo.current++;
-      setGuardandoActivo(false);
+      interruptorEnCurso.current[campo] = false;
+      toquesInterruptor.current[campo]++;
+      setGuardandoInterruptor((g) => ({ ...g, [campo]: false }));
     }
   };
 
@@ -373,19 +257,25 @@ export default function ControlAsistente() {
     const enviado = edicion.form;
     const dto = aConfigDto(enviado);
     if (!dto) return; /* el botón ya está desactivado: nada que mandar */
-    const toques = toquesActivo.current;
+    const toques = { ...toquesInterruptor.current };
     setGuardandoForm(true);
     try {
       const r = await guardarEnServidor(dto);
-      /* Este PUT no lleva `activo`. Si el interruptor se tocó mientras
+      /* Este PUT no lleva los interruptores. Si alguno se tocó mientras
          iba, la fila que vuelve puede traer su valor de antes: manda el
          del interruptor. */
-      const conservarActivo = activoGuardando.current || toquesActivo.current !== toques;
-      setConfig((c) => (c && conservarActivo ? { ...r, activo: c.activo } : r));
+      const conservar = INTERRUPTORES.filter(
+        (k) => interruptorEnCurso.current[k] || toquesInterruptor.current[k] !== toques[k]
+      );
+      setConfig((c) => {
+        if (!c || conservar.length === 0) return r;
+        const siguiente = { ...r };
+        for (const k of conservar) siguiente[k] = c[k];
+        return siguiente;
+      });
       /* Si se siguió escribiendo mientras se guardaba, eso se conserva */
       setEdicion((e) => (e && e.form !== enviado ? { form: e.form, base: aFormulario(r) } : edicionDe(r)));
       toast(t("asistente.guardado"), "success");
-      void recargarEstado();
     } catch (e) {
       toast(textoDeError(e, t), "error");
     } finally {
@@ -397,14 +287,6 @@ export default function ControlAsistente() {
     setEdicion((e) => (e ? { ...e, form: { ...e.form, [k]: v } } : e));
   const setSugerencia = (i: number, v: string) =>
     setEdicion((e) => (e ? { ...e, form: { ...e.form, sugerencias: e.form.sugerencias.map((x, j) => (j === i ? v : x)) } } : e));
-
-  const abrir = async (id: string) => {
-    try {
-      setDetalle(await AsistenteApi.conversacionDetalle(id));
-    } catch (e) {
-      toast(textoDeError(e, t), "error");
-    }
-  };
 
   if (!esSuper) return null;
   if (!config || !form) {
@@ -429,21 +311,6 @@ export default function ControlAsistente() {
   }
 
   const proveedor = config.proveedor;
-  const totalPaginas = conversaciones ? Math.max(1, Math.ceil(conversaciones.total / POR_PAGINA)) : 1;
-  const sinFilas = conversaciones && conversaciones.items.length === 0 ? vacioDeLaTabla(conversaciones, t) : null;
-
-  /* Lo que enseña el chat de prueba. Manda la configuración, que es la
-     de este momento (el interruptor se mueve en el acto); el estado del
-     backend solo añade «solo clientes». Sin proveedor va primero: es lo
-     que impide que la prueba conteste con IA. */
-  const situacion: SituacionChat =
-    estado?.motivo === "solo_clientes"
-      ? "solo_clientes"
-      : !proveedor.claveConfigurada || estado?.motivo === "sin_proveedor"
-        ? "sin_proveedor"
-        : !config.activo
-          ? "apagado"
-          : "en_linea";
   const nombreProveedor = proveedor.nombre === "anthropic" ? "Anthropic" : proveedor.nombre === "openai" ? "OpenAI" : null;
   /* El modelo que contesta, según lo guardado: si hay uno en la config,
      ese (el del servidor no se nombra como el que se usa); si no, el que
@@ -457,97 +324,85 @@ export default function ControlAsistente() {
         : t("asistente.modeloPorDefecto");
   const modeloServidor = modeloDelServidor(config);
 
+  /* Debajo de cada interruptor, cuánta gente lo usa */
+  const activados = resumen && typeof resumen.usuariosConAsistenteActivo === "number" ? resumen.usuariosConAsistenteActivo : null;
+  const textoActivados =
+    activados === null
+      ? null
+      : activados === 0
+        ? t("asistente.activadosNinguno")
+        : activados === 1
+          ? t("asistente.activadosUno")
+          : t("asistente.activadosPorUsuarios", { n: numero.format(activados) });
+  const conUso = resumen?.negocio ? resumen.negocio.negociosConUso : null;
+  const textoConUso =
+    conUso === null || !resumen
+      ? null
+      : t(conUso === 0 ? "asistente.negociosUsaronNinguno" : conUso === 1 ? "asistente.negociosUsaronUno" : "asistente.negociosUsaron", {
+          n: numero.format(conUso),
+          d: numero.format(resumen.periodoDias),
+        });
+
   return (
     <div className={styles.pagina}>
-      {errorResumen && <AvisoFallo texto={t("asistente.falloResumen")} onReintentar={() => void recargarResumen()} />}
-      {!(errorResumen && !resumen) && (
-        <div className={styles.cifras}>
-          <StatGrid>
-            <StatCard
-              color="teal"
-              icon={<Icon name="chat" />}
-              label={t("asistente.conversaciones")}
-              count={resumen?.conversaciones ?? 0}
-              footer={`${cuenta(resumen?.periodoDias ?? 7, "asistente.periodo")} · ${cuenta(resumen?.usuarios ?? 0, "asistente.usuarios")}`}
-            />
-            <StatCard
-              color="green"
-              icon={<Icon name="calendar-check" />}
-              label={t("asistente.reservas")}
-              count={resumen?.reservas ?? 0}
-              footer={`${t("asistente.conversion", { n: numero.format(resumen?.conversion ?? 0) })} · ${cuenta(resumen?.extras ?? 0, "asistente.extras")}`}
-            />
-            <StatCard
-              color="blue"
-              icon={<Icon name="message" />}
-              label={t("asistente.mensajesHoy")}
-              count={resumen?.hoy.mensajes ?? 0}
-              footer={t("asistente.deTope", { n: numero.format(resumen?.hoy.tope ?? config.topeDiario) })}
-            />
-            <StatCard
-              color="purple"
-              icon={<Icon name="bot" />}
-              label={t("asistente.tokens")}
-              value={numero.format((resumen?.tokens.entrada ?? 0) + (resumen?.tokens.salida ?? 0))}
-              footer={
-                resumen?.errores
-                  ? cuenta(resumen.errores, "asistente.errores")
-                  : t("asistente.tokensDetalle", { e: numero.format(resumen?.tokens.entrada ?? 0), s: numero.format(resumen?.tokens.salida ?? 0) })
-              }
-            />
-          </StatGrid>
-        </div>
-      )}
+      <UsoDelAsistente
+        resumen={resumen}
+        error={errorResumen}
+        onReintentar={() => void recargarResumen()}
+        topeUsuarioDia={config.topeUsuarioDia}
+        topeNegocioDia={typeof config.topeNegocioDia === "number" ? config.topeNegocioDia : null}
+      />
 
-      <div className={styles.rejilla}>
-        <Panel>
-          <PanelHead
-            title={t("asistente.configTitulo")}
-            sub={<Sub>{t("asistente.configSub")}</Sub>}
-            right={
-              <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={() => void actualizar()} disabled={actualizando}>
-                <Icon name="refresh" /> {t("asistente.actualizar")}
-              </Button>
-            }
+      <Panel className={styles.seccion}>
+        <PanelHead
+          title={t("asistente.configTitulo")}
+          sub={<Sub>{t("asistente.configSub")}</Sub>}
+          right={
+            <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={() => void actualizar()} disabled={actualizando}>
+              <Icon name="refresh" /> {t("asistente.actualizar")}
+            </Button>
+          }
+        />
+
+        <div className={styles.interruptores}>
+          <FilaInterruptor
+            titulo={t("asistente.activo")}
+            texto={t("asistente.activoSub")}
+            extra={textoActivados}
+            checked={config.activo}
+            guardando={guardandoInterruptor.activo}
+            onChange={(v) => void cambiarInterruptor("activo", v)}
           />
+          <FilaInterruptor
+            titulo={t("asistente.activoNegocios")}
+            texto={t("asistente.activoNegociosSub")}
+            extra={textoConUso}
+            checked={config.activoNegocios === true}
+            guardando={guardandoInterruptor.activoNegocios}
+            onChange={(v) => void cambiarInterruptor("activoNegocios", v)}
+          />
+        </div>
 
-          <div className={styles.filaSwitch}>
-            <span className={styles.switchTexto}>
-              <b>{t("asistente.activo")}</b>
-              <span>{t("asistente.activoSub")}</span>
-              {resumen && typeof resumen.usuariosConAsistenteActivo === "number" && (
-                <span>
-                  {resumen.usuariosConAsistenteActivo === 0
-                    ? t("asistente.activadosNinguno")
-                    : resumen.usuariosConAsistenteActivo === 1
-                      ? t("asistente.activadosUno")
-                      : t("asistente.activadosPorUsuarios", { n: numero.format(resumen.usuariosConAsistenteActivo) })}
-                </span>
-              )}
-            </span>
-            {/* La etiqueta da al interruptor (44×24) un área de toque de 44×44.
-                Mientras guarda, cambiarActivo ignora otro toque. */}
-            <label className={styles.zonaSwitch} aria-busy={guardandoActivo || undefined}>
-              <Switch checked={config.activo} onChange={(v) => void cambiarActivo(v)} label={t("asistente.activo")} />
-            </label>
-          </div>
+        <div className={`${styles.proveedor} ${proveedor.claveConfigurada ? styles.proveedorOk : styles.proveedorMal}`}>
+          <Icon name={proveedor.claveConfigurada ? "check" : "key"} aria-hidden />
+          <span>
+            {proveedor.claveConfigurada ? (
+              <>
+                <b>{t("asistente.proveedor")}</b> {[nombreProveedor, textoModelo].filter(Boolean).join(" · ")}
+              </>
+            ) : (
+              <>
+                <b>{t("asistente.sinProveedor")}.</b> {t("asistente.proveedorFalta")}
+              </>
+            )}
+          </span>
+        </div>
 
-          <div className={`${styles.proveedor} ${proveedor.claveConfigurada ? styles.proveedorOk : styles.proveedorMal}`}>
-            <Icon name={proveedor.claveConfigurada ? "check" : "key"} aria-hidden />
-            <span>
-              {proveedor.claveConfigurada ? (
-                <>
-                  <b>{t("asistente.proveedor")}</b> {[nombreProveedor, textoModelo].filter(Boolean).join(" · ")}
-                </>
-              ) : (
-                <>
-                  <b>{t("asistente.sinProveedor")}.</b> {t("asistente.proveedorFalta")}
-                </>
-              )}
-            </span>
-          </div>
-
+        <div className={styles.configRejilla}>
+          {/* Lo que dice: el nombre (app y panel), el saludo y los botones
+              de la app (los del panel son fijos) y las indicaciones */}
           <div className={styles.formulario}>
+            <p className={styles.subtitulo}>{t("asistente.textos")}</p>
             <div className={styles.campo}>
               <label htmlFor="as-nombre">{t("asistente.nombre")}</label>
               <input
@@ -555,7 +410,7 @@ export default function ControlAsistente() {
                 value={form.nombre}
                 maxLength={LIMITES.nombre.max}
                 aria-invalid={errores.nombre ? true : undefined}
-                aria-describedby={describe(errores.nombre && "as-nombre-error")}
+                aria-describedby={describe(errores.nombre && "as-nombre-error", "as-nombre-ayuda")}
                 onChange={(e) => set("nombre", e.target.value)}
               />
               {errores.nombre && (
@@ -563,6 +418,7 @@ export default function ControlAsistente() {
                   {t("asistente.errorMinimo", { n: LIMITES.nombre.min })}
                 </span>
               )}
+              <span id="as-nombre-ayuda" className={styles.ayuda}>{t("asistente.nombreAyuda")}</span>
             </div>
             <div className={styles.campo}>
               <label htmlFor="as-saludo">{t("asistente.saludo")}</label>
@@ -612,12 +468,16 @@ export default function ControlAsistente() {
               />
               <span id="as-ind-ayuda" className={styles.ayuda}>{t("asistente.indicacionesAyuda")}</span>
             </div>
+          </div>
 
+          {/* Topes, retención y modelo: valen para la app y el panel */}
+          <div className={styles.formulario}>
             <p className={styles.subtitulo}>{t("asistente.limites")}</p>
-            <div className={styles.tresColumnas}>
+            <div className={styles.limites}>
               {(
                 [
                   ["topeUsuarioDia", "as-tu", "asistente.topeUsuario"],
+                  ["topeNegocioDia", "as-tn", "asistente.topeNegocio"],
                   ["topeDiario", "as-td", "asistente.topeDiario"],
                   ["diasRetencion", "as-dr", "asistente.retencion"],
                 ] as const
@@ -634,7 +494,7 @@ export default function ControlAsistente() {
                     required
                     value={form[campo]}
                     aria-invalid={errores[campo] ? true : undefined}
-                    aria-describedby={describe(errores[campo] && `${id}-error`)}
+                    aria-describedby={describe(errores[campo] && `${id}-error`, "as-limites-ayuda")}
                     onChange={(e) => set(campo, e.target.value)}
                   />
                   {errores[campo] && (
@@ -645,6 +505,7 @@ export default function ControlAsistente() {
                 </div>
               ))}
             </div>
+            <span id="as-limites-ayuda" className={styles.ayuda}>{t("asistente.limitesAyuda")}</span>
             <div className={styles.campo}>
               <label htmlFor="as-mod">{t("asistente.modelo")}</label>
               <input
@@ -666,124 +527,22 @@ export default function ControlAsistente() {
               )}
               <span id="as-mod-ayuda" className={styles.ayuda}>{t("asistente.modeloAyuda")}</span>
             </div>
-            <div className={styles.filaGuardar}>
-              <Button onClick={() => void guardarFormulario()} disabled={guardandoForm || hayErrores}>
-                {guardandoForm ? t("common.saving") : t("asistente.guardar")}
-              </Button>
-              <span className={styles.error} role="status">
-                {hayErrores ? t("asistente.corrigeCampos") : ""}
-              </span>
-            </div>
           </div>
-        </Panel>
+        </div>
 
-        <Panel>
-          <PanelHead title={t("asistente.pruebaTitulo")} sub={<Sub>{t("asistente.pruebaSub")}</Sub>} />
-          <ChatPrueba
-            nombre={estado?.nombre ?? config.nombre}
-            saludo={estado?.saludo ?? config.saludo}
-            sugerencias={estado ? estado.sugerencias : config.sugerencias}
-            situacion={situacion}
-            topeUsuarioDia={config.topeUsuarioDia}
-          />
-        </Panel>
-      </div>
-
-      <Panel className={styles.conversaciones} style={{ marginTop: 20 }}>
-        <PanelHead
-          title={
-            /* Donde va el foco tras los botones del aviso sin filas
-               (alTitulo). Con teclado lleva el anillo de siempre
-               ([tabindex]:focus-visible, globals.css); con ratón o dedo, no. */
-            <span ref={tituloConversaciones} tabIndex={-1}>
-              {t("asistente.convTitulo")}
-            </span>
-          }
-          sub={<Sub>{cuenta(config.diasRetencion, "asistente.convSub")}</Sub>}
-        />
-        <Toolbar>
-          <FilterGroup>
-            <SearchBox compact value={qEscrita} onChange={setQEscrita} placeholder={t("asistente.buscar")} />
-            <FilterSelect
-              value={canal}
-              onChange={(v) => {
-                setCanal(v as CanalConversaciones);
-                setPagina(1);
-              }}
-              icon="chat"
-              label={t("asistente.canal")}
-              options={[
-                { value: "", label: t("asistente.canalTodos") },
-                { value: "APP", label: t("asistente.canalApp") },
-                { value: "PRUEBA", label: t("asistente.canalPrueba") },
-              ]}
-            />
-          </FilterGroup>
-        </Toolbar>
-
-        {errorConvs && <AvisoFallo texto={t("asistente.falloConversaciones")} onReintentar={() => void recargarConversaciones()} />}
-        {cargandoConvs && !conversaciones && <SkTable cols={5} rows={5} person={0} />}
-        {conversaciones && <AvisoSinFilas vacio={sinFilas} onLimpiar={limpiarFiltros} onPrimeraPagina={irPrimeraPagina} />}
-        {conversaciones && conversaciones.items.length > 0 && (
-          <DataTable
-            headers={[t("asistente.colUsuario"), t("asistente.colUltimo"), t("asistente.colTurnos"), t("asistente.colReservas"), t("asistente.colFecha"), ""]}
-            resetKey={`${pagina}-${canal}-${q}`}
-            paginacion={{
-              pagina,
-              totalPaginas,
-              total: conversaciones.total,
-              desde: (pagina - 1) * POR_PAGINA + 1,
-              hasta: Math.min(pagina * POR_PAGINA, conversaciones.total),
-              irA: setPagina,
-            }}
-          >
-            {conversaciones.items.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <div className={styles.usuario}>
-                    <b>{c.usuario.nombre || c.usuario.email}</b>
-                    {c.usuario.nombre && <span className={styles.mudo}>{c.usuario.email}</span>}
-                    {c.canal === "PRUEBA" && <Badge kind="pendiente">{t("asistente.canalPrueba")}</Badge>}
-                  </div>
-                </td>
-                <td className={styles.ultimo}>
-                  {c.ultimo?.error ? (
-                    <Badge kind="cancelado" style={{ whiteSpace: "normal" }}>{t("asistente.errorModelo")}</Badge>
-                  ) : (
-                    c.ultimo?.texto ?? "—"
-                  )}
-                </td>
-                <td>{c.turnos}</td>
-                <td>{c.reservas > 0 ? <Badge kind="confirmada">{c.reservas}</Badge> : "0"}</td>
-                <td>{fecha(c.updatedAt)}</td>
-                <td>
-                  <Button size="sm" variant="ghost" className={styles.botonSuave} onClick={() => void abrir(c.id)}>
-                    {t("asistente.ver")}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        )}
+        <div className={styles.filaGuardar}>
+          <Button onClick={() => void guardarFormulario()} disabled={guardandoForm || hayErrores}>
+            {guardandoForm ? t("common.saving") : t("asistente.guardar")}
+          </Button>
+          <span className={styles.error} role="status">
+            {hayErrores ? t("asistente.corrigeCampos") : ""}
+          </span>
+        </div>
       </Panel>
 
-      {/* El modal se pinta en <body> (portal), fuera de .pagina: .modal
-          vuelve a poner los colores de la página. */}
-      <Modal open={!!detalle} onClose={() => setDetalle(null)} maxWidth={640} contentScroll>
-        {detalle && (
-          <div className={styles.modal}>
-            <ModalTitle>{t("asistente.transcripcion", { u: detalle.usuario.nombre || detalle.usuario.email })}</ModalTitle>
-            <div className={chatStyles.transcripcion}>
-              <MensajesAsistente mensajes={detalle.mensajes} detalle />
-            </div>
-            <ModalActions>
-              <Button variant="ghost" className={styles.botonSuave} onClick={() => setDetalle(null)}>
-                {t("asistente.cerrar")}
-              </Button>
-            </ModalActions>
-          </div>
-        )}
-      </Modal>
+      <UsoPorNegocio uso={negocios} onVerConversaciones={conversaciones.verNegocio} />
+
+      <Conversaciones conv={conversaciones} diasRetencion={config.diasRetencion} />
     </div>
   );
 }

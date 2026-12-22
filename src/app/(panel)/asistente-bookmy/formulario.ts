@@ -9,6 +9,10 @@
 
    Los límites son los de ConfigAsistenteDto en el backend. Si
    cambian allí, cambian aquí.
+
+   Los dos interruptores (`activo`, el de la app, y `activoNegocios`,
+   el del panel de los negocios) no son del formulario: se guardan al
+   momento, cada uno por su lado (ControlAsistente.tsx).
 ============================================================ */
 import type { ApiConfigAsistente, ConfigAsistenteDto } from "@/api/types";
 
@@ -19,6 +23,7 @@ export const LIMITES = {
   indicaciones: { max: 1500 },
   topeUsuarioDia: { min: 1, max: 1000 },
   topeDiario: { min: 1, max: 1_000_000 },
+  topeNegocioDia: { min: 1, max: 10_000 },
   diasRetencion: { min: 7, max: 3650 },
   modelo: { max: 80 },
 } as const;
@@ -35,11 +40,13 @@ export interface FormularioAsistente {
   indicaciones: string;
   topeUsuarioDia: string;
   topeDiario: string;
+  /** Mensajes del panel de un mismo negocio al día (todos sus usuarios). */
+  topeNegocioDia: string;
   diasRetencion: string;
   modelo: string;
 }
 
-export type CampoValidado = "nombre" | "saludo" | "topeUsuarioDia" | "topeDiario" | "diasRetencion" | "modelo";
+export type CampoValidado = "nombre" | "saludo" | "topeUsuarioDia" | "topeDiario" | "topeNegocioDia" | "diasRetencion" | "modelo";
 export type ErroresFormulario = Partial<Record<CampoValidado, true>>;
 
 export const aFormulario = (c: ApiConfigAsistente): FormularioAsistente => ({
@@ -49,6 +56,9 @@ export const aFormulario = (c: ApiConfigAsistente): FormularioAsistente => ({
   indicaciones: c.indicaciones ?? "",
   topeUsuarioDia: String(c.topeUsuarioDia),
   topeDiario: String(c.topeDiario),
+  /* Un backend sin el asistente del negocio no lo manda: el campo sale
+     vacío (y marcado), no con «undefined» escrito. */
+  topeNegocioDia: c.topeNegocioDia == null ? "" : String(c.topeNegocioDia),
   diasRetencion: String(c.diasRetencion),
   modelo: c.modelo ?? "",
 });
@@ -60,6 +70,7 @@ export const mismoFormulario = (a: FormularioAsistente, b: FormularioAsistente):
   a.indicaciones === b.indicaciones &&
   a.topeUsuarioDia === b.topeUsuarioDia &&
   a.topeDiario === b.topeDiario &&
+  a.topeNegocioDia === b.topeNegocioDia &&
   a.diasRetencion === b.diasRetencion &&
   a.modelo === b.modelo &&
   a.sugerencias.length === b.sugerencias.length &&
@@ -113,18 +124,21 @@ export function validarFormulario(f: FormularioAsistente): ErroresFormulario {
   if (largo(f.saludo.trim()) < LIMITES.saludo.min) e.saludo = true;
   if (enteroEnRango(f.topeUsuarioDia, LIMITES.topeUsuarioDia.min, LIMITES.topeUsuarioDia.max) === null) e.topeUsuarioDia = true;
   if (enteroEnRango(f.topeDiario, LIMITES.topeDiario.min, LIMITES.topeDiario.max) === null) e.topeDiario = true;
+  if (enteroEnRango(f.topeNegocioDia, LIMITES.topeNegocioDia.min, LIMITES.topeNegocioDia.max) === null) e.topeNegocioDia = true;
   if (enteroEnRango(f.diasRetencion, LIMITES.diasRetencion.min, LIMITES.diasRetencion.max) === null) e.diasRetencion = true;
   if (!modeloValido(f.modelo)) e.modelo = true;
   return e;
 }
 
-/** El cuerpo del PUT, o null si algún campo no vale (entonces no se manda nada). */
+/** El cuerpo del PUT, o null si algún campo no vale (entonces no se manda nada).
+    No lleva los interruptores: se guardan aparte, al momento. */
 export function aConfigDto(f: FormularioAsistente): ConfigAsistenteDto | null {
   if (Object.keys(validarFormulario(f)).length > 0) return null;
   const topeUsuarioDia = enteroEnRango(f.topeUsuarioDia, LIMITES.topeUsuarioDia.min, LIMITES.topeUsuarioDia.max);
   const topeDiario = enteroEnRango(f.topeDiario, LIMITES.topeDiario.min, LIMITES.topeDiario.max);
+  const topeNegocioDia = enteroEnRango(f.topeNegocioDia, LIMITES.topeNegocioDia.min, LIMITES.topeNegocioDia.max);
   const diasRetencion = enteroEnRango(f.diasRetencion, LIMITES.diasRetencion.min, LIMITES.diasRetencion.max);
-  if (topeUsuarioDia === null || topeDiario === null || diasRetencion === null) return null;
+  if (topeUsuarioDia === null || topeDiario === null || topeNegocioDia === null || diasRetencion === null) return null;
   return {
     nombre: f.nombre.trim(),
     saludo: f.saludo.trim(),
@@ -132,6 +146,7 @@ export function aConfigDto(f: FormularioAsistente): ConfigAsistenteDto | null {
     indicaciones: f.indicaciones.trim() || null,
     topeUsuarioDia,
     topeDiario,
+    topeNegocioDia,
     diasRetencion,
     modelo: f.modelo.trim() || null,
   };
