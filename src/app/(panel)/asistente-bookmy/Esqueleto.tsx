@@ -1,8 +1,9 @@
 /* ============================================================
-   Esqueleto del Asistente Bookmy: cifras, configuración + chat y
-   la tabla de conversaciones, con la misma rejilla que la página.
-   Sin hooks ni "use client": lo usan loading.tsx (servidor) y la
-   propia página mientras llega la configuración.
+   Esqueleto del control del Asistente Bookmy (superadmin): cifras,
+   configuración + chat y la tabla de conversaciones, con la misma
+   rejilla que ControlAsistente. Sin hooks ni "use client": lo usan
+   loading.tsx (con el superadmin) y ControlAsistente mientras llega
+   la configuración. El del negocio es EsqueletoNegocio.
 ============================================================ */
 import { SkeletonPage, SkPanel, SkStatGrid, SkSwitchRows, SkForm, SkToolbar, SkTable, Bone } from "@/components/ui/Skeleton";
 import styles from "./asistente-bookmy.module.css";

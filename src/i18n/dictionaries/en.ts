@@ -12,9 +12,11 @@
 import type { Dictionary } from "./es";
 import { porPais } from "../pais";
 import webEn from "./web.en";
+import asistenteNegocioEn from "./asistente-negocio.en";
 
 const en: Dictionary = {
   web: webEn,
+  asistenteNegocio: asistenteNegocioEn,
   common: {
     yes: "Yes",
     no: "No",
@@ -203,6 +205,7 @@ const en: Dictionary = {
       stock: "stock and supplies",
       comunicacion: "messaging",
       campanas: "campaigns to your clients",
+      asistente: "the Bookmy Assistant",
     },
     f1: "Billing and payments with full history",
     f2: "Live statistics of your business",

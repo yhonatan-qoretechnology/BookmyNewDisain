@@ -32,10 +32,15 @@
 
 import { porPais } from "../pais";
 import webEs from "./web.es";
+import asistenteNegocioEs from "./asistente-negocio.es";
 
 const es = {
   /** Web publica (bookmy.es). Vive en su propio fichero por tamano. */
   web: webEs,
+  /** Asistente Bookmy del negocio (el chat del dueño y del admin de sede).
+      Vive en su propio fichero para cambiarlo sin tocar el bloque
+      `asistente` (el control del superadmin). */
+  asistenteNegocio: asistenteNegocioEs,
   common: {
     yes: "Sí",
     no: "No",
@@ -231,6 +236,7 @@ const es = {
       stock: "el stock e insumos",
       comunicacion: "la comunicación",
       campanas: "las campañas a tus clientes",
+      asistente: "el Asistente Bookmy",
     },
     /* Lo que incluye Pro, para vender la prueba */
     f1: "Facturación y cobros con su historial",

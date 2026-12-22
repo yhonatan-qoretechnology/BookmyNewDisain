@@ -385,14 +385,29 @@ export const EP = {
   notificationsReadAll: "/notifications/read-all",
 
   /* @Controller('asistente-bookmy') — el chatbot de la app. Todas con JWT;
-     las de /admin, además, SUPER_ADMIN. Quien no es CLIENT (el superadmin
-     desde aquí) habla en modo prueba: no se crean ni cancelan citas. */
+     las de /admin, además, SUPER_ADMIN. Ya no hay modo prueba: las de la
+     app son del CLIENT; a cualquier otro rol (también al superadmin),
+     estado le dice «solo_clientes» y las demás responden 403. */
   asistenteEstado: "/asistente-bookmy/estado",
   asistenteConversacion: "/asistente-bookmy/conversacion",
   asistenteConversacionNueva: "/asistente-bookmy/conversacion/nueva",
   asistenteChat: "/asistente-bookmy/chat",
   asistenteAdminConfig: "/asistente-bookmy/admin/config",
   asistenteAdminResumen: "/asistente-bookmy/admin/resumen",
+  /** GET ?pagina&limite&canal (APP|NEGOCIO|PRUEBA)&q&empresaId */
   asistenteAdminConversaciones: "/asistente-bookmy/admin/conversaciones",
   asistenteAdminConversacion: (id: string) => `/asistente-bookmy/admin/conversaciones/${id}`,
+  /** GET ?dias&q&pagina&limite — uso del asistente por negocio */
+  asistenteAdminNegocios: "/asistente-bookmy/admin/negocios",
+  /** PUT { activo } — enciende o apaga el asistente de un negocio */
+  asistenteAdminNegocio: (empresaId: number) => `/asistente-bookmy/admin/negocios/${empresaId}`,
+
+  /* @Controller('asistente-bookmy/negocio') — el asistente del panel del
+     negocio. Solo COMPANY_ADMIN y BRANCH_ADMIN, con Pro o Platino; el
+     negocio y la sede salen de la sesión. Reserva, cancela y mueve citas
+     de verdad, siempre tras una confirmación. */
+  asistenteNegocioEstado: "/asistente-bookmy/negocio/estado",
+  asistenteNegocioConversacion: "/asistente-bookmy/negocio/conversacion",
+  asistenteNegocioConversacionNueva: "/asistente-bookmy/negocio/conversacion/nueva",
+  asistenteNegocioChat: "/asistente-bookmy/negocio/chat",
 } as const;

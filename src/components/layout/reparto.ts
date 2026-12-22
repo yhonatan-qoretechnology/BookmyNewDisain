@@ -70,10 +70,12 @@ const REPARTO_POR_ROL: Record<string, { grupos: readonly Grupo[]; pie: readonly 
 
   /* Un dueño abre el panel para ver su día, y de ahí hacia fuera:
      lo que vende, lo que cobra y lo que le hace crecer. Plan y
-     Verificación son papeleo de su cuenta: van abajo, con ajustes. */
+     Verificación son papeleo de su cuenta: van abajo, con ajustes.
+     El Asistente Bookmy (solo con Pro) reserva por él: va junto a
+     Reservas. */
   owner: {
     grupos: [
-      { id: "dia", ids: ["dashboard", "reservas", "calendario", "clientes"] },
+      { id: "dia", ids: ["dashboard", "reservas", "asistente", "calendario", "clientes"] },
       { id: "tuNegocio", ids: ["servicios", "personal", "sedes", "stock"] },
       { id: "dinero", ids: ["facturacion", "estadisticas", "contabilidad"] },
       { id: "crecer", ids: ["resenas", "comunicacion", "automatizaciones", "referidos"] },

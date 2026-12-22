@@ -1943,7 +1943,21 @@ export interface DocumentoDatosDto {
 
 /* ── Asistente Bookmy (src/asistente-bookmy en el backend) ─────────
    Espejo de asistente-bookmy.tipos.ts. Las TARJETAS son lo que se
-   pinta debajo de cada mensaje del asistente. */
+   pinta debajo de cada mensaje del asistente.
+   · `prueba` sigue llegando, pero ya no hay modo prueba: es false
+     salvo en las conversaciones de prueba antiguas (canal PRUEBA).
+   · `cliente` solo llega en el asistente del negocio: dice para quién
+     es la cita (ApiClienteEnTarjeta). */
+
+/** El cliente del que habla una tarjeta del asistente del negocio.
+    `contacto` llega ENMASCARADO («…678», «a***@gmail.com»): el teléfono
+    o el correo completos no se enseñan. */
+export interface ApiClienteEnTarjeta {
+  id: number;
+  nombre: string;
+  contacto: string | null;
+}
+
 export type ApiTarjetaAsistente =
   | { tipo: "cliente"; visitas: number; texto: string }
   | {
@@ -1976,23 +1990,34 @@ export type ApiTarjetaAsistente =
       propuesta: string; sede: string; direccion: string | null; fecha: string;
       lineas: { servicio: string; profesional: string; hora: string; precio: string }[];
       total: string; pago: string; prueba: boolean;
+      cliente?: ApiClienteEnTarjeta;
     }
   | {
       tipo: "confirmada";
       citas: { id: number | null; servicio: string; profesional: string; hora: string }[];
       sede: string; direccion: string | null; fecha: string; total: string; pago: string;
       recordatorio: string | null; prueba: boolean; avisos: string[];
+      cliente?: ApiClienteEnTarjeta;
     }
   | {
       tipo: "cancelacion";
       propuesta: string;
       cita: { servicio: string; sede: string; fecha: string; hora: string; profesional: string };
       prueba: boolean;
+      cliente?: ApiClienteEnTarjeta;
     }
-  | { tipo: "cancelada"; cita: { servicio: string; sede: string; fecha: string; hora: string }; prueba: boolean }
+  | {
+      tipo: "cancelada";
+      cita: { servicio: string; sede: string; fecha: string; hora: string };
+      prueba: boolean;
+      cliente?: ApiClienteEnTarjeta;
+    }
   | {
       tipo: "citas";
-      citas: { ref: string; id: number; servicio: string; sede: string; fecha: string; hora: string; profesional: string; estado: string }[];
+      citas: {
+        ref: string; id: number; servicio: string; sede: string; fecha: string; hora: string; profesional: string; estado: string;
+        cliente?: ApiClienteEnTarjeta;
+      }[];
     }
   | { tipo: "accion"; texto: string; pantalla: string; params: Record<string, string | number> }
   | { tipo: "aviso"; texto: string };
@@ -2011,10 +2036,11 @@ export interface ApiEstadoAsistente {
   nombre: string;
   saludo: string;
   sugerencias: string[];
-  /** Por qué no está disponible. «solo_clientes»: el rol no es CLIENT ni
-      SUPER_ADMIN (dueños, empleados…); entonces disponible y activo son
-      false, y preferencia, conversacion, conversacion/nueva y chat
-      responden 403. El superadmin no lo recibe: prueba en modo prueba. */
+  /** Por qué no está disponible. «solo_clientes»: el rol no es CLIENT
+      (dueños, empleados y también el superadmin, porque ya no hay modo
+      prueba); entonces disponible y activo son false, y preferencia,
+      conversacion, conversacion/nueva y chat responden 403. El dueño y
+      el admin de sede tienen su propio asistente (ApiEstadoNegocio). */
   motivo: "apagado" | "sin_proveedor" | "solo_clientes" | null;
 }
 
@@ -2030,16 +2056,18 @@ export type ApiAccionAsistente =
 export interface ApiRespuestaAsistente {
   conversacionId: string;
   mensaje: ApiMensajeAsistente;
+  /** @deprecated Siempre false: ya no hay modo prueba. Se sigue
+      enviando por compatibilidad con la app. */
   modoPrueba: boolean;
-  /** Mensajes que le quedan hoy (día UTC) a quien escribe. También al
-      superadmin en modo prueba: el tope por usuario cuenta sus pruebas.
-      null si el backend no lo da. */
+  /** Mensajes que le quedan hoy (día UTC) a quien escribe: el tope por
+      usuario cuenta todos los canales. null si el backend no lo da. */
   restantesHoy: number | null;
 }
 
 export interface ApiConversacionActualAsistente {
   conversacionId: string | null;
   mensajes: ApiMensajeAsistente[];
+  /** @deprecated Siempre false: ya no hay modo prueba. */
   modoPrueba: boolean;
 }
 
@@ -2055,15 +2083,23 @@ export interface ApiProveedorAsistente {
 }
 
 export interface ApiConfigAsistente {
+  /** El de la APP: apagado, ningún cliente lo ve en su app. */
   activo: boolean;
+  /** El del panel: apagado, ningún negocio puede usar su asistente.
+      Para apagárselo a un negocio solo, ver ApiFilaNegocioAdmin.activo. */
+  activoNegocios: boolean;
   nombre: string;
   saludo: string;
   sugerencias: string[];
   indicaciones: string | null;
-  /** 1..1000. Cuenta también los mensajes de prueba del superadmin. */
+  /** 1..1000. Mensajes de una persona al día, en todos los canales. */
   topeUsuarioDia: number;
-  /** 1..1 000 000 */
+  /** 1..1 000 000. Mensajes de toda la plataforma al día: app y panel
+      de los negocios (las pruebas antiguas no cuentan). */
   topeDiario: number;
+  /** 1..10 000. Mensajes del panel de un mismo negocio al día, sumando
+      a todos sus usuarios. */
+  topeNegocioDia: number;
   /** 7..3650 */
   diasRetencion: number;
   /** null o "" = el del servidor. Si no: empieza por letra o número y
@@ -2075,6 +2111,9 @@ export interface ApiConfigAsistente {
 
 export type ConfigAsistenteDto = Partial<Omit<ApiConfigAsistente, "updatedAt" | "proveedor">>;
 
+/** GET admin/resumen?dias. Los campos de siempre cuentan solo la APP,
+    salvo `hoy`, que suma la app y el panel. Lo del panel de los negocios
+    va en `negocio` y en las columnas `…Negocio` de la serie. */
 export interface ApiResumenAsistente {
   periodoDias: number;
   conversaciones: number;
@@ -2089,19 +2128,48 @@ export interface ApiResumenAsistente {
   /** usuarios que lo activaron en su app (viene apagado) */
   usuariosConAsistenteActivo: number;
   recordatorios: Record<string, number>;
+  /** Hoy (día UTC) en toda la plataforma: app y panel de los negocios,
+      frente a topeDiario. */
   hoy: { mensajes: number; tope: number };
-  serie: { dia: string; mensajes: number; reservas: number }[];
+  /** Por día: `mensajes` y `reservas` de la app; `…Negocio`, del panel. */
+  serie: { dia: string; mensajes: number; reservas: number; mensajesNegocio: number; reservasNegocio: number }[];
   proveedor: ApiProveedorAsistente;
+  /** El asistente del negocio (canal NEGOCIO) en el periodo. */
+  negocio: {
+    conversaciones: number;
+    mensajes: number;
+    mensajesHoy: number;
+    usuarios: number;
+    /** Negocios que lo usaron en el periodo */
+    negociosConUso: number;
+    reservas: number;
+    cancelaciones: number;
+    cambios: number;
+    /** Clientes dados de alta desde el chat */
+    altas: number;
+    tokens: { entrada: number; salida: number };
+    errores: number;
+  };
+  /** Gasto de IA ESTIMADO por los tokens guardados y el precio de cada
+      modelo. null si el modelo no tiene precio conocido. */
+  costeEstimado: { app: number | null; negocio: number | null; moneda: "USD" };
 }
+
+/** Canal de una conversación: APP (un cliente en la app), NEGOCIO (el
+    dueño o un admin de sede en el panel) o PRUEBA (las del superadmin
+    de antes: ya no se crean, se ven hasta que caducan). */
+export type ApiCanalAsistente = "APP" | "NEGOCIO" | "PRUEBA";
 
 export interface ApiConversacionAsistenteFila {
   id: string;
-  canal: "APP" | "PRUEBA";
+  canal: ApiCanalAsistente;
   turnos: number;
   reservas: number;
   createdAt: string;
   updatedAt: string;
   usuario: { id: number; email: string; nombre: string | null };
+  /** El negocio de una conversación del panel (canal NEGOCIO); null en las demás. */
+  empresa: { id: number; nombre: string } | null;
   ultimo: { rol: string; texto: string | null; error: boolean } | null;
 }
 
@@ -2114,12 +2182,17 @@ export interface ApiConversacionesAsistente {
 
 export interface ApiConversacionAsistenteDetalle {
   id: string;
-  canal: "APP" | "PRUEBA";
+  canal: ApiCanalAsistente;
   turnos: number;
   reservas: number;
   createdAt: string;
   updatedAt: string;
   usuario: { id: number; email: string; nombre: string | null };
+  /** El negocio de una conversación del panel (canal NEGOCIO); null en las demás. */
+  empresa: { id: number; nombre: string } | null;
+  /** OJO: en una conversación del canal NEGOCIO, `tarjetas` también puede
+      traer las tarjetas del negocio (ApiTarjetaNegocio). Aquí siguen
+      tipadas como las de la app mientras la transcripción no las pinte. */
   mensajes: (ApiMensajeAsistente & {
     herramientas: { herramienta: string; resumen: string }[] | null;
     modelo: string | null;
@@ -2127,4 +2200,177 @@ export interface ApiConversacionAsistenteDetalle {
     tokensSalida: number | null;
     error: boolean;
   })[];
+}
+
+/** GET admin/negocios?dias&q&pagina&limite: una fila de «Uso por
+    negocio». Salen TODAS las empresas, con o sin uso: primero las que
+    más mensajes tienen y luego por nombre. */
+export interface ApiFilaNegocioAdmin {
+  empresaId: number;
+  nombre: string;
+  plan: "FREE" | "PRO" | "PLATINO";
+  /** Tiene Pro o Platino (planEfectivo PRO): puede usar el asistente. */
+  conPlan: boolean;
+  /** El interruptor de este negocio (sin fila en el servidor = true). */
+  activo: boolean;
+  /* El panel de este negocio (canal NEGOCIO) en el periodo */
+  mensajes: number;
+  conversaciones: number;
+  usuarios: number;
+  /* Lo que hizo su asistente en el periodo (origen NEGOCIO) */
+  reservas: number;
+  cancelaciones: number;
+  cambios: number;
+  altas: number;
+  /** Citas que el asistente de la APP trajo a este negocio. */
+  reservasDesdeApp: number;
+  tokensEntrada: number;
+  tokensSalida: number;
+  /** Estimado; null si el modelo no tiene precio conocido. */
+  costeEstimadoUsd: number | null;
+  /** ISO del último mensaje del canal NEGOCIO; null si nunca lo usó. */
+  ultimoUso: string | null;
+}
+
+export interface ApiNegociosAdmin {
+  filas: ApiFilaNegocioAdmin[];
+  total: number;
+  pagina: number;
+  limite: number;
+}
+
+/** PUT admin/negocios/:empresaId: enciende o apaga el asistente de un
+    negocio. Devuelve su ApiFilaNegocioAdmin. */
+export interface NegocioAsistenteDto {
+  activo: boolean;
+}
+
+/* ── Asistente Bookmy del negocio (asistente-bookmy/negocio) ───────
+   Espejo de asistente-negocio.tipos.ts del backend. Es el chat del
+   panel para el dueño (COMPANY_ADMIN) y el administrador de sede
+   (BRANCH_ADMIN), con Pro o Platino. Reserva, cancela y mueve citas y
+   da de alta clientes DE VERDAD, siempre tras una confirmación. El
+   negocio y la sede los pone el backend con la sesión: el panel no
+   los manda. */
+
+/** Por qué no está disponible. El backend mira, en este orden:
+    · «sin_alcance»: la sesión no tiene un negocio (dueño) o una sede
+      (admin de sede) válidos, o la empresa está bloqueada.
+    · «sin_plan»: el negocio no tiene Pro ni Platino.
+    · «apagado»: el superadmin lo apagó para todos los negocios.
+    · «negocio_apagado»: el superadmin lo apagó para este negocio.
+    · «sin_proveedor»: el servidor no tiene proveedor de IA. */
+export type ApiMotivoNegocio = "apagado" | "sin_proveedor" | "negocio_apagado" | "sin_plan" | "sin_alcance" | null;
+
+/** GET asistente-bookmy/negocio/estado: SIEMPRE 200 para el dueño y el
+    admin de sede (el motivo dice por qué no está disponible). */
+export interface ApiEstadoNegocio {
+  disponible: boolean;
+  /** El nombre del asistente (config.nombre) */
+  nombre: string;
+  /** Fijo, en el idioma de la cuenta */
+  saludo: string;
+  /** Fijas, en el idioma de la cuenta (máx. 4) */
+  sugerencias: string[];
+  /** null sin alcance. Al admin de sede le llega solo su sede. */
+  negocio: { empresaId: number; nombre: string; sedes: { id: number; nombre: string }[] } | null;
+  rol: "COMPANY_ADMIN" | "BRANCH_ADMIN";
+  motivo: ApiMotivoNegocio;
+  /** Mensajes que quedan hoy (día UTC): lo menos que quede entre el tope
+      por usuario y el del negocio. null si no se sabe. */
+  restantesHoy: number | null;
+}
+
+/** Clientes encontrados: un botón por cliente, que manda
+    { tipo: "elegir_cliente", ref: "k1" }. `deFuera`: no es de la cartera
+    del negocio; salió de una búsqueda EXACTA por correo o teléfono. */
+export interface ApiTarjetaClientes {
+  tipo: "clientes";
+  titulo: string;
+  clientes: { ref: string; id: number; nombre: string; contacto: string | null; visitas: number | null; deFuera: boolean }[];
+}
+
+/** Propuesta de alta de un cliente: Confirmar / Cambiar. `aviso` es el
+    texto de consentimiento del alta del panel. */
+export interface ApiTarjetaAltaCliente {
+  tipo: "alta_cliente";
+  propuesta: string;
+  nombre: string;
+  telefono: string;
+  email: string;
+  aviso: string;
+}
+
+export interface ApiTarjetaClienteCreado {
+  tipo: "cliente_creado";
+  cliente: ApiClienteEnTarjeta;
+  texto: string;
+}
+
+/** Propuesta de cambio de una cita (día, hora y/o profesional):
+    Confirmar / Cambiar. */
+export interface ApiTarjetaCambio {
+  tipo: "cambio";
+  propuesta: string;
+  cliente: ApiClienteEnTarjeta | null;
+  servicio: string;
+  sede: string;
+  antes: { fecha: string; hora: string; profesional: string };
+  despues: { fecha: string; hora: string; profesional: string };
+}
+
+/** La cita ya movida. `citaId` sirve para «Ver la reserva» (R-<citaId>). */
+export interface ApiTarjetaCambiada {
+  tipo: "cambiada";
+  citaId: number;
+  cliente: ApiClienteEnTarjeta | null;
+  servicio: string;
+  sede: string;
+  fecha: string;
+  hora: string;
+  profesional: string;
+}
+
+/** Las tarjetas que pueden llegar en el chat del negocio: las de la app
+    (con `cliente`) y las suyas. Las de la app «accion» (pantallas de la
+    app) y «extra» no se usan en el negocio. */
+export type ApiTarjetaNegocio =
+  | ApiTarjetaAsistente
+  | ApiTarjetaClientes
+  | ApiTarjetaAltaCliente
+  | ApiTarjetaClienteCreado
+  | ApiTarjetaCambio
+  | ApiTarjetaCambiada;
+
+export interface ApiMensajeVisibleNegocio {
+  id: number;
+  rol: "user" | "assistant";
+  texto: string | null;
+  tarjetas: ApiTarjetaNegocio[];
+  createdAt: string;
+}
+
+/** GET negocio/conversacion, y POST negocio/conversacion/nueva (vacía). */
+export interface ApiConversacionNegocio {
+  conversacionId: string | null;
+  mensajes: ApiMensajeVisibleNegocio[];
+  restantesHoy: number | null;
+}
+
+/** POST negocio/chat. Como el de la app: 409 si otro turno de la
+    conversación sigue en marcha y 429 (con retryAfterSeconds) si se
+    escribe demasiado deprisa. */
+export interface ApiRespuestaChatNegocio {
+  conversacionId: string;
+  mensaje: ApiMensajeVisibleNegocio;
+  restantesHoy: number | null;
+}
+
+/** El botón de una tarjeta del negocio. `ref` cumple /^[hpck]\d{1,4}$/
+    (h huecos, p propuestas, c citas, k clientes): «elegir_hueco» lleva
+    un hueco; «elegir_cliente», un cliente; «confirmar», la propuesta;
+    «cancelar_cita» y «mover_cita», la cita. */
+export interface ApiAccionNegocio {
+  tipo: "elegir_hueco" | "elegir_cliente" | "confirmar" | "cancelar_cita" | "mover_cita";
+  ref: string;
 }
