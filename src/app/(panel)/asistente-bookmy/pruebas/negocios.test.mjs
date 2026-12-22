@@ -32,6 +32,26 @@ describe("PERIODOS: 7, 30 o 90 días (el backend acepta hasta 90)", () => {
   });
 });
 
+describe("busquedaDeNegocio: la búsqueda que se manda cabe en la del backend (80)", () => {
+  test("hasta 80 caracteres va tal cual", () => {
+    assert.equal(N.MAX_BUSQUEDA_NEGOCIO, 80);
+    assert.equal(N.busquedaDeNegocio(""), "");
+    assert.equal(N.busquedaDeNegocio("Peluquería Ana"), "Peluquería Ana");
+    assert.equal(N.busquedaDeNegocio("a".repeat(80)), "a".repeat(80));
+  });
+
+  test("más larga, se corta a 80: un texto pegado no deja la tabla en el fallo", () => {
+    assert.equal(N.busquedaDeNegocio("b".repeat(81)), "b".repeat(80));
+    assert.equal(N.busquedaDeNegocio("c".repeat(500)).length, 80);
+  });
+
+  test("se corta por caracteres enteros: un emoji no se parte", () => {
+    const r = N.busquedaDeNegocio("💇".repeat(100));
+    assert.equal(Array.from(r).length, 80);
+    assert.equal(r, "💇".repeat(80));
+  });
+});
+
 describe("accionesDelPanel: lo que hizo el asistente en el panel", () => {
   test("sin nada, vacío", () => {
     assert.deepEqual(N.accionesDelPanel({ reservas: 0, cancelaciones: 0, cambios: 0, altas: 0 }), []);

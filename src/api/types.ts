@@ -2190,10 +2190,10 @@ export interface ApiConversacionAsistenteDetalle {
   usuario: { id: number; email: string; nombre: string | null };
   /** El negocio de una conversación del panel (canal NEGOCIO); null en las demás. */
   empresa: { id: number; nombre: string } | null;
-  /** OJO: en una conversación del canal NEGOCIO, `tarjetas` también puede
-      traer las tarjetas del negocio (ApiTarjetaNegocio). Aquí siguen
-      tipadas como las de la app mientras la transcripción no las pinte. */
-  mensajes: (ApiMensajeAsistente & {
+  /** En una conversación del canal NEGOCIO, `tarjetas` trae también las
+      tarjetas del negocio (ApiTarjetaNegocio): la transcripción las pinta
+      como las vio quien escribía. Las de la app son parte de ellas. */
+  mensajes: (ApiMensajeVisibleNegocio & {
     herramientas: { herramienta: string; resumen: string }[] | null;
     modelo: string | null;
     tokensEntrada: number | null;

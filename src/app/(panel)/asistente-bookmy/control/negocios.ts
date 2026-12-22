@@ -30,6 +30,16 @@ export const esPeriodo = (n: number): n is Periodo => (PERIODOS as readonly numb
 /** Filas por página. */
 export const POR_PAGINA_NEGOCIOS = 20;
 
+/** Lo más largo que acepta la búsqueda de negocios en el backend
+    (`q` de GET admin/negocios). Con más, responde 400 y la tabla se
+    quedaría en el fallo hasta borrar la búsqueda. */
+export const MAX_BUSQUEDA_NEGOCIO = 80;
+
+/** Lo que se manda como búsqueda: lo escrito, como mucho
+    MAX_BUSQUEDA_NEGOCIO caracteres. Se corta por caracteres enteros:
+    un emoji no se parte por la mitad. */
+export const busquedaDeNegocio = (q: string): string => Array.from(q).slice(0, MAX_BUSQUEDA_NEGOCIO).join("");
+
 /* ── Lo que hizo el asistente en el panel ──────────────────── */
 
 /** Reservas, cancelaciones, cambios de cita y altas de clientes. La

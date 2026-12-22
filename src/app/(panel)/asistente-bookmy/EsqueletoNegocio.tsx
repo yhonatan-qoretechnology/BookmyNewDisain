@@ -1,36 +1,44 @@
 /* ============================================================
    Esqueleto del asistente del negocio (dueño y admin de sede):
-   la cabecera del chat y lo que hay debajo, como la pantalla.
+   el marco del chat (ChatAsistente) con sus mismas clases, al alto
+   de la ventana. Dentro, lo que enseña el chat mientras llega la
+   conversación: la cabecera, una burbuja en carga y la barra de
+   escribir. Así, al llegar el estado y luego la conversación, el
+   marco no se mueve.
    Sin hooks ni "use client": lo usan loading.tsx y
-   AsistenteNegocio mientras llega el estado. Si cambia la
-   pantalla, cambia esto con ella, para que nada se mueva al
-   cargar.
+   AsistenteNegocio mientras llega el estado. Si cambia el chat,
+   cambia esto con él.
 ============================================================ */
-import { SkeletonPage, SkPanel, Bone } from "@/components/ui/Skeleton";
+import { SkeletonPage, Bone } from "@/components/ui/Skeleton";
+import chat from "@/components/asistente/asistente.module.css";
+import styles from "./asistente-negocio.module.css";
 
 export default function EsqueletoNegocio() {
   return (
     <SkeletonPage>
-      <SkPanel head={false}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, paddingBottom: 14 }}>
+      <div className={`${chat.chat} ${chat.chatPagina}`}>
+        <div className={`${chat.cabecera} ${styles.esqueletoCabecera}`}>
           <Bone w={38} h={38} shape="circle" />
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <Bone w={150} h={15} />
-            <Bone w={190} h={11} />
+          {/* El nombre, el negocio y «En línea» con los mensajes de hoy */}
+          <div className={chat.identidad}>
+            <Bone w="45%" h={19} />
+            <Bone w="65%" h={17} />
+            <Bone w="40%" h={17} />
+          </div>
+          {/* «Nueva conversación»: en el móvil, solo el + */}
+          <Bone w={150} h={36} shape="pill" className={styles.nuevaAncha} />
+          <Bone w={44} h={44} shape="circle" className={styles.nuevaMovil} />
+        </div>
+        <div className={chat.mensajes}>
+          <div className={`${chat.fila} ${chat.filaAsistente}`}>
+            <Bone w={240} h={56} className={chat.cargando} />
           </div>
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingTop: 16 }}>
-          <Bone w="55%" h={12} />
-          <Bone w="70%" h={62} style={{ borderRadius: 18 }} />
-          <Bone w={160} h={12} />
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {[170, 210, 150, 190].map((w, i) => (
-              <Bone key={i} w={w} h={30} shape="pill" />
-            ))}
-          </div>
-          <Bone w="45%" h={12} />
+        <div className={chat.barra}>
+          <Bone h={44} shape="pill" style={{ flex: 1 }} />
+          <Bone w={44} h={44} shape="circle" />
         </div>
-      </SkPanel>
+      </div>
     </SkeletonPage>
   );
 }

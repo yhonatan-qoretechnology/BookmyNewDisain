@@ -1,6 +1,14 @@
 /* ============================================================
    Asistente Bookmy del negocio (dueño y admin de sede)
-   PROVISIONAL: la vista del estado mientras llega el chat.
+   ------------------------------------------------------------
+   El chat va con sus propios estilos (components/asistente/
+   asistente.module.css). Aquí queda lo de alrededor:
+   · .pagina y .aviso…: el porqué cuando no está disponible, o el
+     fallo al cargar (AsistenteNegocio.tsx).
+   · .esqueleto…: el botón «Nueva conversación» del esqueleto
+     (EsqueletoNegocio.tsx).
+   De .cabecera a .nota son de la vista provisional de antes del
+   chat: ya no se usan.
 ============================================================ */
 
 /* Texto con 4.5:1 en claro y en oscuro (MASTER, «Reglas de interfaz»),
@@ -88,3 +96,12 @@
 .avisoTitulo { font-size: 16px; font-weight: 800; color: var(--navy-900); letter-spacing: -.01em; }
 .avisoTexto { max-width: 56ch; font-size: 13.5px; line-height: 1.55; color: var(--as-mudo); }
 .aviso button { margin-top: 6px; }
+
+/* Esqueleto: «Nueva conversación» como en el chat, una píldora con
+   texto y, a 600 px o menos, solo el + (un círculo de 44 px). Con la
+   clase de la cabecera delante, para ganar al display del hueso. */
+.esqueletoCabecera .nuevaMovil { display: none; }
+@media (max-width: 600px) {
+  .esqueletoCabecera .nuevaAncha { display: none; }
+  .esqueletoCabecera .nuevaMovil { display: block; }
+}

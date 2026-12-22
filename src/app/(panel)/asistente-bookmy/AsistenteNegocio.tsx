@@ -37,16 +37,26 @@ import { useReservaPopup } from "@/components/reservas/ReservaPopupContext";
 import ChatAsistente, { type ApiDelChat } from "@/components/asistente/ChatAsistente";
 import { accionDelNegocio } from "@/components/asistente/acciones";
 import { contextoDelNegocio, idDeReserva, pantallaDelEstado } from "@/components/asistente/negocio";
+import { BookingController } from "@/controllers/BookingController";
 import EsqueletoNegocio from "./EsqueletoNegocio";
 import styles from "./asistente-negocio.module.css";
 
 /** El chat del negocio. Constante del módulo: el chat la quiere estable.
     Las tarjetas mandan su acción tal cual; aquí se pasa a la del
-    negocio (accionDelNegocio). */
+    negocio (accionDelNegocio).
+    Tras cada turno, haya ido bien o no, se limpia la caché de «Nueva
+    reserva» (BookingController.invalidateAll), como al reservar,
+    cancelar o mover una cita a mano: el asistente puede haber cambiado
+    la agenda o los clientes. Si no, durante un minuto «Nueva reserva»
+    podría enseñar libre un hueco ya ocupado o no encontrar al cliente
+    nuevo. */
 const API_NEGOCIO: ApiDelChat = {
   conversacion: () => AsistenteNegocioApi.conversacion(),
   nueva: () => AsistenteNegocioApi.nueva(),
-  chat: (texto, conversacionId, accion) => AsistenteNegocioApi.chat(texto, conversacionId, accionDelNegocio(accion)),
+  chat: (texto, conversacionId, accion) =>
+    AsistenteNegocioApi.chat(texto, conversacionId, accionDelNegocio(accion)).finally(() =>
+      BookingController.invalidateAll()
+    ),
 };
 
 /** Cuándo se vuelve a pedir el estado tras cambiar el idioma del panel

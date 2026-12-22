@@ -25,6 +25,7 @@ import {
   alFallar,
   alGuardar,
   alTocar,
+  busquedaDeNegocio,
   type CambiosActivo,
   type Periodo,
 } from "./negocios";
@@ -52,12 +53,13 @@ export function useUsoPorNegocio(activo: boolean) {
 
   /* Cada página trae la búsqueda con la que se pidió y la hora del
      reloj de cuando salió: mientras llega la siguiente se sigue viendo
-     esta, y su vacío se explica con su búsqueda. */
+     esta, y su vacío se explica con su búsqueda. Al servidor va cortada
+     a lo que acepta (busquedaDeNegocio). */
   const { data, loading, error, reload } = useData(
     () => {
       if (!activo) return Promise.resolve(null);
       const marca = reloj.current;
-      return AsistenteApi.negocios({ dias, q, pagina, limite: POR_PAGINA_NEGOCIOS }).then((r) => ({
+      return AsistenteApi.negocios({ dias, q: busquedaDeNegocio(q), pagina, limite: POR_PAGINA_NEGOCIOS }).then((r) => ({
         ...r,
         marca,
         filtro: { q, dias },

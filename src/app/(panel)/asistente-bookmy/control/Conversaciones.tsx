@@ -230,9 +230,7 @@ export default function Conversaciones({ conv, diasRetencion }: { conv: Conversa
             {subDetalle && <p className={styles.modalSub}>{subDetalle}</p>}
             {/* Las tarjetas como las vio quien escribía: las del panel, en
                 modo negocio (la agenda con cliente y profesional). Sin
-                onAccion, ningún botón manda nada. Las tarjetas que solo
-                manda el negocio llegan aquí aunque el tipo del detalle
-                (src/api/types.ts) aún diga las de la app. */}
+                onAccion, ningún botón manda nada. */}
             <div className={chatStyles.transcripcion}>
               <MensajesAsistente mensajes={detalle.mensajes} detalle modo={detalle.canal === "NEGOCIO" ? "negocio" : "app"} />
             </div>
