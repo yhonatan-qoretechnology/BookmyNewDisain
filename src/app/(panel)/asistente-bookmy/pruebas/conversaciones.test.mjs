@@ -23,6 +23,25 @@ const traductor = (dic) => (clave, vars) =>
 const ANA = { id: 7, nombre: "Peluquería Ana" };
 const filtro = (cambios = {}) => ({ q: "", canal: "", empresa: null, ...cambios });
 
+describe("partesDelEmail: el correo de la tabla se parte delante de la «@», no por cualquier letra", () => {
+  test("lo de antes de la «@» y, aparte, la «@» con el dominio", () => {
+    assert.deepEqual(C.partesDelEmail("asistente.dueno2@bookmy.test"), ["asistente.dueno2", "@bookmy.test"]);
+    assert.deepEqual(C.partesDelEmail("a@b.co"), ["a", "@b.co"]);
+  });
+
+  test("juntos dicen lo mismo que el correo", () => {
+    for (const email of ["asistente.sede@bookmy.test", "x@y", "\"raro@algo\"@bookmy.test"]) assert.equal(C.partesDelEmail(email).join(""), email);
+  });
+
+  test("con varias «@», por la última (la del dominio)", () => {
+    assert.deepEqual(C.partesDelEmail("\"raro@algo\"@bookmy.test"), ["\"raro@algo\"", "@bookmy.test"]);
+  });
+
+  test("sin «@», o con ella al principio o al final, entero", () => {
+    for (const email of ["sinarroba", "@bookmy.test", "nadie@", ""]) assert.deepEqual(C.partesDelEmail(email), [email], email);
+  });
+});
+
 describe("CANALES y etiquetaCanal: el nombre de cada canal", () => {
   test("los tres, en este orden", () => {
     assert.deepEqual(C.CANALES, ["APP", "NEGOCIO", "PRUEBA"]);

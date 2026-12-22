@@ -10,9 +10,10 @@
    total), no con lo escrito ahora: mientras llega la nueva, se
    sigue viendo la anterior.
 
-   Aquí están también las reglas del buscador (busquedaPorAplicar)
-   y de «Limpiar filtros» (hayQueVolverAPedir), para poder probarlas
-   sin navegador.
+   Aquí están también las reglas del buscador (busquedaPorAplicar),
+   de «Limpiar filtros» (hayQueVolverAPedir) y de por dónde se parte
+   un correo en la tabla (partesDelEmail), para poder probarlas sin
+   navegador.
 ============================================================ */
 
 type Traducir = (clave: string, vars?: Record<string, string | number>) => string;
@@ -60,6 +61,15 @@ export const recortar = (texto: string): string => {
   const letras = Array.from(texto);
   return letras.length > MAX_BUSCADO ? letras.slice(0, MAX_BUSCADO).join("") + "…" : texto;
 };
+
+/** Un correo en trozos, para partirlo solo delante de la «@» si no cabe
+    en la línea («asistente.dueno2» / «@bookmy.test»). Sin esto, la
+    tabla lo partía por cualquier letra («…@bookmy.te» / «st»). Sin «@»,
+    o con ella al principio o al final, entero. */
+export function partesDelEmail(email: string): string[] {
+  const arroba = email.lastIndexOf("@");
+  return arroba > 0 && arroba < email.length - 1 ? [email.slice(0, arroba), email.slice(arroba)] : [email];
+}
 
 /** null si se pidió sin búsqueda, canal ni negocio (no hay ninguna
     todavía). Si no, el título y el porqué del vacío, para ofrecer

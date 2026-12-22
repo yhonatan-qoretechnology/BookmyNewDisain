@@ -413,6 +413,11 @@ button.botonSuave { color: var(--as-mudo); }
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* El correo no se parte por cualquier letra («…@bookmy.te» / «st»): solo
+   delante de la «@» (el <wbr> de Email, en Conversaciones.tsx). Así la
+   columna no se estrecha por debajo de cada trozo. Un trozo que no quepa
+   ni solo en la línea sí se parte, para no salirse. */
+.usuario .email { overflow-wrap: break-word; }
 .celdaNombre { max-width: 200px; overflow-wrap: anywhere; }
 .ultimo {
   max-width: 340px;

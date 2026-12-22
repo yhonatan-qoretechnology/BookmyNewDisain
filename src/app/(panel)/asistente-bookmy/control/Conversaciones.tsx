@@ -32,6 +32,7 @@ import {
   CANALES,
   etiquetaCanal,
   opcionesDeNegocio,
+  partesDelEmail,
   vacioDeLaTabla,
   type CanalConversaciones,
   type VacioTabla,
@@ -39,6 +40,23 @@ import {
 import { AvisoFallo, Sub } from "./Avisos";
 import { POR_PAGINA_CONVERSACIONES, type ConversacionesDatos } from "./useConversaciones";
 import styles from "../asistente-bookmy.module.css";
+
+/** Un correo que, si no cabe en la línea, se parte delante de la «@»
+    (partesDelEmail), no por cualquier letra. */
+function Email({ email, className }: { email: string; className?: string }) {
+  const [antes, despues] = partesDelEmail(email);
+  return (
+    <span className={className ? `${styles.email} ${className}` : styles.email}>
+      {antes}
+      {despues && (
+        <>
+          <wbr />
+          {despues}
+        </>
+      )}
+    </span>
+  );
+}
 
 /** La tabla de conversaciones sin filas, con el porqué (vacioDeLaTabla):
     la página se quedó vacía («Ir a la primera página»), nada coincide
@@ -193,8 +211,8 @@ export default function Conversaciones({ conv, diasRetencion }: { conv: Conversa
               <tr key={c.id}>
                 <td>
                   <div className={styles.usuario}>
-                    <b>{c.usuario.nombre || c.usuario.email}</b>
-                    {c.usuario.nombre && <span className={styles.mudo}>{c.usuario.email}</span>}
+                    <b>{c.usuario.nombre || <Email email={c.usuario.email} />}</b>
+                    {c.usuario.nombre && <Email email={c.usuario.email} className={styles.mudo} />}
                     {c.canal === "NEGOCIO" && <Tag>{t("asistente.canalNegocio")}</Tag>}
                     {c.canal === "PRUEBA" && <Badge kind="pendiente">{t("asistente.etiquetaPrueba")}</Badge>}
                   </div>
