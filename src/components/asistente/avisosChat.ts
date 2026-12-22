@@ -4,7 +4,9 @@
    Sin React, aparte de los chats (ChatAsistente, el del negocio, y
    ChatPrueba, el de prueba de antes) para poder probarlo solo. Es
    lógica pura salvo vigilarCuenta, que usa los temporizadores y
-   los eventos del navegador.
+   los eventos del navegador. Los avisos de fallo dicen lo que pasó
+   al enviar (avisoDeFalloChat) y al pedir una conversación nueva
+   (avisoDeFalloNueva).
 ============================================================ */
 import { ApiError } from "@/api/http";
 import { textoDeError } from "./errores";
@@ -29,6 +31,10 @@ export const pudoLlegar = (e: unknown): boolean =>
     enseñar por qué. */
 export const esSinAcceso = (e: unknown): boolean => e instanceof ApiError && e.status === 403;
 
+/** ¿El servidor dice que un turno de la conversación sigue en marcha
+    (409)? Al enviar, o al pedir una conversación nueva. */
+export const esOcupado = (e: unknown): boolean => e instanceof ApiError && e.status === 409;
+
 /** El aviso cuando un envío falla:
     · 429: los segundos que diga el servidor (retryAfterSeconds).
     · 409: otro turno de esta conversación sigue en marcha. Siempre el
@@ -42,6 +48,18 @@ export function avisoDeFalloChat(e: unknown, t: Traducir): string {
     return t("asistente.esperar", { n: segundos });
   }
   if (e instanceof ApiError && e.status === 409) return t("asistente.ocupado");
+  return textoDeError(e, t);
+}
+
+/** El aviso cuando «Nueva conversación» falla:
+    · 409: un turno de la conversación sigue en marcha, y el servidor no
+      la cierra hasta que acabe. Si la cerrara, lo que hiciera ese turno
+      (una reserva, una cancelación…) quedaría en la conversación cerrada
+      sin verse. Con el texto del panel, en el idioma del panel, como el
+      409 de un envío.
+    · Lo demás, como cualquier error (textoDeError). */
+export function avisoDeFalloNueva(e: unknown, t: Traducir): string {
+  if (esOcupado(e)) return t("asistenteNegocio.nuevaOcupada");
   return textoDeError(e, t);
 }
 

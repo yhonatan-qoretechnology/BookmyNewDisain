@@ -88,6 +88,14 @@ export function textoDeCita(
   });
 }
 
+/** ¿Se ofrecen «Cancelar» y «Mover» en esta cita de la agenda? No si el
+    backend dice que ya no se puede cambiar (`modificable: false`): ya
+    empezó o pasó, o no está pendiente ni confirmada (atendida, no vino,
+    cancelada). El servidor la rechazaría igual, después de gastar un
+    turno del modelo y un mensaje del tope del día. Sin el dato (un
+    backend de antes), se ofrecen, como hasta ahora. */
+export const sePuedeCambiar = (c: { modificable?: boolean }): boolean => c.modificable !== false;
+
 /** «3 visitas», «1 visita» o «Sin visitas», con el número en el formato
     del idioma. null si no se sabe. */
 export function textoDeVisitas(n: number | null, t: Traducir, formato: (n: number) => string): string | null {

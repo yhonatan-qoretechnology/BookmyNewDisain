@@ -342,7 +342,9 @@
   font-weight: 600;
   cursor: pointer;
 }
-.sugerencia:hover { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+.sugerencia:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+/* Mientras se empieza una conversación nueva no se manda nada */
+.sugerencia:disabled { opacity: .5; cursor: not-allowed; }
 
 .extra { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 

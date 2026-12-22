@@ -73,14 +73,33 @@
    guardado no se lee en voz alta al abrir: la lista se anuncia solo
    después (aria-live).
 
+   «Nueva conversación» (queSePuede, en controlesChat.ts):
+   · Mientras se pide, no se envía nada ni vale ninguna tarjeta: el
+     mensaje, o un Confirmar, saldría con la conversación que se está
+     cerrando.
+   · No se puede usar mientras se espera la respuesta de un turno o un
+     envío está en duda: ese turno acabaría igual (una reserva, una
+     cancelación…) en la conversación cerrada, y su resultado no se
+     vería. Si aun así hay un turno en marcha (en otra pestaña), el
+     servidor responde 409: se dice con el texto del panel y se relee la
+     conversación, que enseña ese turno y espera su respuesta.
+
    Foco: al enviar desde el campo, el foco se queda en él (también si
    se pulsó el botón de enviar, que se apaga mientras va). Al tocar
    una tarjeta o una sugerencia, pasa a la lista: el botón tocado se
    apaga o desaparece, y en el móvil el teclado taparía la respuesta.
    Al acabar el envío, vuelve al campo solo si el foco se perdió: si
    mientras tanto se abrió una reserva u otra cosa, no se lo quita.
+   Igual al acabar «Nueva conversación»: el botón se apaga mientras
+   va y el foco caía en la página.
+
+   El campo crece con lo que se escribe (Mayús+Intro hace otra línea)
+   hasta su alto máximo, y vuelve a una línea al enviar.
+
+   «Escribiendo…» se anuncia en una región aparte que está siempre y
+   solo cambia de texto: los puntos de la lista son solo para la vista.
 ============================================================ */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ApiMensajeVisibleNegocio } from "@/api/types";
 import { useI18n } from "@/i18n";
 import { useUi } from "@/context/UiContext";
@@ -91,10 +110,12 @@ import type { AccionTarjeta, ModoTarjetas } from "./acciones";
 import { textoDeError } from "./errores";
 import {
   avisoDeFalloChat,
+  avisoDeFalloNueva,
   cuentaDeLectura,
   cuentaDeRespuesta,
   cuentaTrasGuardado,
   desfaseDelServidor,
+  esOcupado,
   esSinAcceso,
   mismaCuenta,
   pudoLlegar,
@@ -117,6 +138,7 @@ import {
   type Lectura,
 } from "./esperaRespuesta";
 import { mismosMensajes, nuevoAlFinal, trasDesplazar } from "./listaChat";
+import { altoDelCampo, focoPerdido, queSePuede, type EstadoDelChat } from "./controlesChat";
 import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
@@ -228,6 +250,10 @@ export default function ChatAsistente({
     if (!cargando) setAnunciar(true);
   }, [cargando]);
   const [reiniciando, setReiniciando] = useState(false);
+  /* Lo mismo, al instante: el estado tarda un render, y un Intro justo
+     después de tocar «Nueva conversación» salía con la conversación que
+     se estaba cerrando. */
+  const reiniciandoAhora = useRef(false);
   /* Mensajes que quedan hoy, según la última lectura o respuesta. Va por
      persona y día, no por conversación: «Nueva conversación» no lo
      borra. Guarda también el día del servidor: ver avisosChat.ts. */
@@ -258,6 +284,7 @@ export default function ChatAsistente({
   const lista = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const botonEnviar = useRef<HTMLButtonElement>(null);
+  const botonNueva = useRef<HTMLButtonElement>(null);
   const idTemporal = useRef(-1);
   /* El id más alto que se ha visto del servidor. */
   const ultimoId = useRef(0);
@@ -341,12 +368,32 @@ export default function ChatAsistente({
     };
   }, [api, fijarEspera, ponerCuenta, toast]);
 
-  /* Una respuesta en camino: la de este envío, la que se espera o la de
-     un envío sin comprobar. Los botones de las tarjetas se paran también
-     si no se pudo comprobar si llegó: la tarjeta de antes iría contra algo
-     que quizá ya cambió, o mandaría otra vez lo mismo. Pero entonces ya
-     no se dice «escribiendo…»: lo dice el aviso de debajo. */
-  const pendiente = enviando || esperando !== null || envioEnDuda !== null;
+  /* Lo que se puede hacer ahora (queSePuede). Con una respuesta en camino
+     (la de este envío, la que se espera o la de un envío sin comprobar),
+     los botones de las tarjetas se paran, también si no se pudo comprobar
+     si llegó: la tarjeta de antes iría contra algo que quizá ya cambió, o
+     mandaría otra vez lo mismo. Pero entonces ya no se dice
+     «escribiendo…»: lo dice el aviso de debajo. */
+  const puede = queSePuede({
+    cargando,
+    enviando,
+    reiniciando,
+    esperando: esperando !== null,
+    enDuda: envioEnDuda !== null,
+  });
+  /* Lo mismo al instante, con las refs, para los candados de enviar y de
+     «Nueva conversación»: el estado tarda un render, y un doble toque o
+     un Intro llegaba antes. */
+  const enMarcha = useCallback(
+    (): EstadoDelChat => ({
+      cargando,
+      enviando: enCurso.current,
+      reiniciando: reiniciandoAhora.current,
+      esperando: espera.current !== null,
+      enDuda: enDuda.current !== null,
+    }),
+    [cargando]
+  );
   const escribiendo = enviando || (esperando !== null && !esperando.sinComprobar && envioEnDuda === null);
   /* Sin comprobar, el aviso se queda en el chat mientras dure: el toast se
      va a los 3 s y luego nada explicaba los botones parados. Si no se
@@ -543,11 +590,14 @@ export default function ChatAsistente({
 
   /* desdeCampo: se manda desde el campo de texto (Intro o el botón de
      enviar), no desde una tarjeta ni una sugerencia. Solo entonces se
-     vacía el campo (y vuelve el texto si falla): lo demás no lo toca. */
+     vacía el campo (y vuelve el texto si falla): lo demás no lo toca.
+     No sale nada si no se puede enviar (queSePuede): mientras se carga,
+     se envía otra cosa, se empieza una conversación nueva o hay un envío
+     en duda. Las tarjetas, además, solo tienen botones cuando valen. */
   const enviar = useCallback(
     async (contenido: string, accion?: AccionTarjeta, desdeCampo = false) => {
       const limpio = contenido.trim().slice(0, MAX_CARACTERES);
-      if (!limpio || enCurso.current || enDuda.current || cargando) return;
+      if (!limpio || !queSePuede(enMarcha()).enviar) return;
       enCurso.current = true;
       if (desdeCampo) {
         /* El botón de enviar se apaga mientras va: el foco, en el campo */
@@ -615,17 +665,19 @@ export default function ChatAsistente({
         setEnviando(false);
         /* Al campo, si el foco se perdió (el botón de enviar se apagó, o lo
            que lo tenía ya no está). Si está en otro sitio, se deja. */
-        const activo = document.activeElement;
-        if (desdeCampo && (!activo || activo === document.body || activo === botonEnviar.current)) {
+        if (desdeCampo && focoPerdido(document.activeElement, document.body, botonEnviar.current)) {
           campo.current?.focus({ preventScroll: true });
         }
       }
     },
-    [api, cargando, conversacionId, fijarEnDuda, fijarEspera, releer, t, toast, trasComprobar]
+    [api, conversacionId, enMarcha, fijarEnDuda, fijarEspera, releer, t, toast, trasComprobar]
   );
 
+  /* «Nueva conversación». Solo si se puede (queSePuede): sin un envío, una
+     respuesta que se espera o un envío en duda. Mientras va, nada sale. */
   const reiniciar = async () => {
-    if (reiniciando) return;
+    if (!queSePuede(enMarcha()).nueva) return;
+    reiniciandoAhora.current = true;
     setReiniciando(true);
     /* Una relectura que siga en marcha ya no debe traer la conversación vieja */
     generacion.current++;
@@ -645,12 +697,52 @@ export default function ChatAsistente({
       ponerCuenta(cuentaDeLectura("restantesHoy" in r ? r.restantesHoy : null, TOPE, leido, desfaseServidor.current));
       toast(t("asistente.reiniciado"), "success");
     } catch (e) {
-      toast(textoDeError(e, t), "error");
+      toast(avisoDeFalloNueva(e, t), "error");
       if (esSinAcceso(e)) avisoSinAcceso.current?.();
+      else if (esOcupado(e)) {
+        /* Un turno sigue en marcha, quizá en otra pestaña: se relee la
+           conversación (solo leer). Si acaba en un mensaje sin respuesta,
+           se enseña y se espera, y «Nueva conversación» queda parada
+           hasta que llegue. */
+        void releer(generacion.current, ultimoId.current, 0);
+      }
     } finally {
+      reiniciandoAhora.current = false;
       setReiniciando(false);
+      /* Al campo, si el foco se perdió: el botón se apagó mientras iba */
+      if (focoPerdido(document.activeElement, document.body, botonNueva.current)) {
+        campo.current?.focus({ preventScroll: true });
+      }
     }
   };
+
+  /* El campo crece con lo escrito, hasta su max-height (altoDelCampo); al
+     vaciarse (al enviar), vuelve a una línea. Se mide con su alto de
+     siempre, el de una línea, antes de pintar: así no se ve saltar. */
+  const ajustarCampo = useCallback(() => {
+    const el = campo.current;
+    if (!el) return;
+    el.style.height = "";
+    el.style.overflowY = "";
+    const css = getComputedStyle(el);
+    const { alto, barra } = altoDelCampo({
+      contenido: el.scrollHeight,
+      visible: el.clientHeight,
+      bordes: (parseFloat(css.borderTopWidth) || 0) + (parseFloat(css.borderBottomWidth) || 0),
+      maximo: parseFloat(css.maxHeight) || Infinity,
+    });
+    if (alto === null) return;
+    el.style.height = `${alto}px`;
+    /* Mide justo lo escrito: sin barra (un medio píxel de redondeo la sacaba) */
+    if (!barra) el.style.overflowY = "hidden";
+  }, []);
+  useLayoutEffect(ajustarCampo, [texto, ajustarCampo]);
+  /* Con otro ancho (otra ventana, girar el móvil) lo escrito se reparte en
+     otras líneas: se vuelve a medir, para que no quede nada sin verse. */
+  useEffect(() => {
+    window.addEventListener("resize", ajustarCampo);
+    return () => window.removeEventListener("resize", ajustarCampo);
+  }, [ajustarCampo]);
 
   const vacio = mensajes.length === 0;
   const restantesHoy = restantesVigentes(cuentaRestantes, TOPE, Date.now());
@@ -670,12 +762,14 @@ export default function ChatAsistente({
             {restantesHoy !== null && <span className={styles.restantes}>{textoRestantesHoy(restantesHoy, t, numero, "asistenteNegocio")}</span>}
           </span>
         </div>
-        {/* En el móvil solo el icono: el nombre lo da aria-label */}
+        {/* En el móvil solo el icono: el nombre lo da aria-label. Parado
+            también mientras se espera una respuesta (queSePuede). */}
         <button
+          ref={botonNueva}
           type="button"
           className={styles.nueva}
           onClick={() => void reiniciar()}
-          disabled={cargando || enviando || reiniciando}
+          disabled={!puede.nueva}
           aria-label={t("asistenteNegocio.nueva")}
         >
           <Icon name="plus" aria-hidden />
@@ -717,7 +811,7 @@ export default function ChatAsistente({
               {sugerencias.length > 0 && (
                 <div className={styles.sugerencias} role="group" aria-label={t("asistenteNegocio.ejemplos")}>
                   {sugerencias.map((s, i) => (
-                    <button key={i} type="button" className={styles.sugerencia} onClick={() => void enviar(s)}>
+                    <button key={i} type="button" className={styles.sugerencia} disabled={!puede.enviar} onClick={() => void enviar(s)}>
                       {s}
                     </button>
                   ))}
@@ -730,11 +824,13 @@ export default function ChatAsistente({
           mensajes={mensajes}
           modo={modo}
           onVerReserva={onVerReserva}
-          onAccion={pendiente ? undefined : (txt, accion) => void enviar(txt, accion)}
+          onAccion={puede.tarjetas ? (txt, accion) => void enviar(txt, accion) : undefined}
         />
+        {/* Los puntos, solo para la vista: «escribiendo…» lo dice la región
+            de debajo de la lista */}
         {escribiendo && (
-          <div className={`${styles.fila} ${styles.filaAsistente}`}>
-            <div className={`${styles.burbuja} ${styles.burbujaAsistente} ${styles.escribiendo}`} role="status" aria-label={t("asistente.escribiendo")}>
+          <div className={`${styles.fila} ${styles.filaAsistente}`} aria-hidden>
+            <div className={`${styles.burbuja} ${styles.burbujaAsistente} ${styles.escribiendo}`}>
               <span />
               <span />
               <span />
@@ -749,6 +845,13 @@ export default function ChatAsistente({
           </div>
         )}
       </div>
+
+      {/* «Escribiendo…» para el lector de pantalla: una región que está
+          siempre y solo cambia de texto. Una que aparece ya con su texto,
+          o que solo tiene aria-label, no se anuncia bien. */}
+      <p className={styles.srOnly} role="status">
+        {escribiendo ? t("asistente.escribiendo") : ""}
+      </p>
 
       <form
         className={styles.barra}
@@ -777,7 +880,7 @@ export default function ChatAsistente({
           ref={botonEnviar}
           type="submit"
           className={styles.enviar}
-          disabled={cargando || enviando || envioEnDuda !== null || !texto.trim()}
+          disabled={!puede.enviar || !texto.trim()}
           aria-label={t("asistente.enviar")}
         >
           <Icon name="send" aria-hidden />

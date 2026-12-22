@@ -15,16 +15,18 @@
      (la ruta está en RUTAS_DE_PAGO), pero la sesión puede no saber
      aún que el plan cambió.
    · Si no está disponible por otra cosa, por qué, con «Volver a
-     comprobar».
+     comprobar». Si al volver a comprobar falla, se dice debajo.
 
    Si con el chat abierto el servidor dice que ya no se puede usar
    (403), el chat lo avisa y aquí se vuelve a pedir el estado, que
-   enseña por qué.
+   enseña por qué. Si esa lectura falla, el chat ya no sirve y no se
+   sabe por qué: se enseña el fallo, con «Reintentar»
+   (vistaDeLaPagina, en components/asistente/negocio.ts).
 
    Los textos son del diccionario `asistenteNegocio`
    (i18n/dictionaries/asistente-negocio.es.ts y .en.ts).
 ============================================================ */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AsistenteNegocioApi } from "@/api/modules";
 import type { ApiEstadoNegocio } from "@/api/types";
 import { useData } from "@/hooks/useData";
@@ -36,7 +38,13 @@ import PlanProLock from "@/components/plan/PlanProLock";
 import { useReservaPopup } from "@/components/reservas/ReservaPopupContext";
 import ChatAsistente, { type ApiDelChat } from "@/components/asistente/ChatAsistente";
 import { accionDelNegocio } from "@/components/asistente/acciones";
-import { contextoDelNegocio, idDeReserva, pantallaDelEstado } from "@/components/asistente/negocio";
+import {
+  contextoDelNegocio,
+  denegadoTrasLeer,
+  idDeReserva,
+  vistaDeLaPagina,
+  type Denegado,
+} from "@/components/asistente/negocio";
 import { BookingController } from "@/controllers/BookingController";
 import EsqueletoNegocio from "./EsqueletoNegocio";
 import styles from "./asistente-negocio.module.css";
@@ -70,6 +78,7 @@ function Aviso({
   titulo,
   texto,
   alerta = false,
+  fallo,
   boton,
   ocupado = false,
   onBoton,
@@ -78,6 +87,8 @@ function Aviso({
   texto: string;
   /** Un fallo se anuncia en el acto; un motivo es el contenido de la página. */
   alerta?: boolean;
+  /** Volver a pedirlo falló: se dice debajo del porqué, y se anuncia */
+  fallo?: string | null;
   boton?: string;
   /** Mientras se vuelve a pedir, el botón se apaga */
   ocupado?: boolean;
@@ -90,6 +101,12 @@ function Aviso({
           <Icon name="bot" strokeWidth={1.5} aria-hidden />
           <h2 className={styles.avisoTitulo}>{titulo}</h2>
           <p className={styles.avisoTexto}>{texto}</p>
+          {fallo && (
+            <p className={styles.falloAlComprobar} role="alert">
+              <Icon name="circle-x" aria-hidden />
+              {fallo}
+            </p>
+          )}
           {boton && onBoton && (
             <Button onClick={onBoton} disabled={ocupado} aria-busy={ocupado || undefined}>
               <Icon name="refresh" aria-hidden /> {boton}
@@ -121,40 +138,49 @@ export default function AsistenteNegocio() {
     return () => relojes.forEach(clearTimeout);
   }, [locale, reload]);
 
-  /* «Ver la reserva»: el detalle de la reserva del panel, en su diálogo */
+  /* «Ver la reserva»: el detalle de la reserva del panel */
   const verReserva = useCallback((citaId: number) => void open(idDeReserva(citaId)), [open]);
-  /* El servidor dijo que ya no se puede usar: el estado dirá por qué */
-  const sinAcceso = useCallback(() => void reload(), [reload]);
+  /* El servidor dijo que ya no se puede usar: el estado dirá por qué.
+     Si esa lectura falla, se enseña el fallo (Denegado). */
+  const [denegado, setDenegado] = useState<Denegado>(null);
+  const sinAcceso = useCallback(() => {
+    setDenegado("releyendo");
+    void reload();
+  }, [reload]);
+  /* Al acabar cada lectura del estado, bien o mal */
+  useEffect(() => {
+    if (!loading) setDenegado((d) => denegadoTrasLeer(d, !!error));
+  }, [loading, error]);
 
-  if (!estado) {
-    if (error) {
-      return (
-        <Aviso
-          titulo={t("asistenteNegocio.falloTitulo")}
-          texto={t("asistenteNegocio.falloTexto")}
-          alerta
-          boton={t("asistenteNegocio.reintentar")}
-          ocupado={loading}
-          onBoton={() => void reload()}
-        />
-      );
-    }
-    return <EsqueletoNegocio />;
-  }
-
-  const pantalla = pantallaDelEstado(estado);
-  if (pantalla.que === "candado") return <PlanProLock modulo="asistente" />;
-  if (pantalla.que === "aviso") {
+  const vista = vistaDeLaPagina({ estado, error, loading, denegado });
+  if (vista.que === "esqueleto") return <EsqueletoNegocio />;
+  if (vista.que === "fallo") {
     return (
       <Aviso
-        titulo={t(`asistenteNegocio.motivos.${pantalla.motivo}.titulo`)}
-        texto={t(`asistenteNegocio.motivos.${pantalla.motivo}.texto`)}
+        titulo={t("asistenteNegocio.falloTitulo")}
+        texto={t("asistenteNegocio.falloTexto")}
+        alerta
+        boton={t("asistenteNegocio.reintentar")}
+        ocupado={loading}
+        onBoton={() => void reload()}
+      />
+    );
+  }
+  if (vista.que === "candado") return <PlanProLock modulo="asistente" />;
+  if (vista.que === "aviso") {
+    return (
+      <Aviso
+        titulo={t(`asistenteNegocio.motivos.${vista.motivo}.titulo`)}
+        texto={t(`asistenteNegocio.motivos.${vista.motivo}.texto`)}
+        fallo={vista.falloAlComprobar ? t("asistenteNegocio.falloComprobar") : null}
         boton={t("asistenteNegocio.comprobar")}
         ocupado={loading}
         onBoton={() => void reload()}
       />
     );
   }
+  /* El chat: la vista solo lo da con un estado */
+  if (!estado) return <EsqueletoNegocio />;
 
   return (
     <ChatAsistente

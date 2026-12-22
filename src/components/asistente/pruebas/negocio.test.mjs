@@ -55,6 +55,59 @@ describe("pantallaDelEstado: qué enseña la página", () => {
   });
 });
 
+describe("vistaDeLaPagina: lo que enseña la página, también si no se puede volver a leer el estado", () => {
+  const disponible = { disponible: true, motivo: null };
+  const apagado = { disponible: false, motivo: "negocio_apagado" };
+  const vista = (cambios) => N.vistaDeLaPagina({ estado: null, error: null, loading: false, denegado: null, ...cambios });
+
+  test("sin estado: el esqueleto mientras llega; el fallo, con «Reintentar», si no llega", () => {
+    assert.deepEqual(vista({ loading: true }), { que: "esqueleto" });
+    assert.deepEqual(vista({ error: "HTTP 502" }), { que: "fallo" });
+  });
+
+  test("con estado: lo que diga (el chat, el candado o el aviso de su motivo)", () => {
+    assert.deepEqual(vista({ estado: disponible }), { que: "chat" });
+    assert.deepEqual(vista({ estado: { disponible: false, motivo: "sin_plan" } }), { que: "candado" });
+    assert.deepEqual(vista({ estado: apagado }), { que: "aviso", motivo: "negocio_apagado", falloAlComprobar: false });
+  });
+
+  test("«Volver a comprobar» falla con el aviso ya en pantalla: el aviso sigue y dice que no se pudo comprobar", () => {
+    assert.deepEqual(vista({ estado: apagado, error: "Failed to fetch" }), { que: "aviso", motivo: "negocio_apagado", falloAlComprobar: true });
+    /* Mientras se vuelve a pedir, aún no se sabe: sin el fallo (el botón, ocupado) */
+    assert.deepEqual(vista({ estado: apagado, loading: true }), { que: "aviso", motivo: "negocio_apagado", falloAlComprobar: false });
+  });
+
+  test("tras un 403, mientras se relee el estado, el chat sigue a la vista", () => {
+    assert.deepEqual(vista({ estado: disponible, loading: true, denegado: "releyendo" }), { que: "chat" });
+  });
+
+  test("tras un 403, si la relectura falla, el fallo con «Reintentar»: el chat ya no se puede usar", () => {
+    assert.deepEqual(vista({ estado: disponible, error: "HTTP 502", denegado: "releyendo" }), { que: "fallo" });
+    assert.deepEqual(vista({ estado: disponible, error: "HTTP 502", denegado: "fallo" }), { que: "fallo" });
+    /* Al reintentar, el fallo sigue (con el botón ocupado) hasta saber algo: no vuelve el chat para nada */
+    assert.deepEqual(vista({ estado: disponible, loading: true, denegado: "fallo" }), { que: "fallo" });
+  });
+
+  test("tras un 403, si la relectura sale bien, lo que diga el estado nuevo", () => {
+    assert.deepEqual(vista({ estado: apagado, denegado: "releyendo" }), { que: "aviso", motivo: "negocio_apagado", falloAlComprobar: false });
+    assert.deepEqual(vista({ estado: disponible, denegado: "fallo" }), { que: "chat" });
+  });
+});
+
+describe("denegadoTrasLeer: al acabar cada lectura del estado", () => {
+  test("tras un 403: si falla, el fallo; si sale bien, se olvida", () => {
+    assert.equal(N.denegadoTrasLeer("releyendo", true), "fallo");
+    assert.equal(N.denegadoTrasLeer("fallo", true), "fallo");
+    assert.equal(N.denegadoTrasLeer("releyendo", false), null);
+    assert.equal(N.denegadoTrasLeer("fallo", false), null);
+  });
+
+  test("sin un 403 antes, nada: un fallo cualquiera no tapa el chat", () => {
+    assert.equal(N.denegadoTrasLeer(null, true), null);
+    assert.equal(N.denegadoTrasLeer(null, false), null);
+  });
+});
+
 describe("contextoDelNegocio: con qué negocio trabaja, en la cabecera del chat", () => {
   const negocio = { empresaId: 3, nombre: "Barbería Sol", sedes: [{ id: 8, nombre: "Centro" }, { id: 9, nombre: "Norte" }] };
 

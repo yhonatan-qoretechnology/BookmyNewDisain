@@ -87,6 +87,24 @@ describe("textoDeCita: lo que se manda con «Cancelar» y «Mover» en la agenda
   });
 });
 
+describe("sePuedeCambiar: «Mover» y «Cancelar» solo en las citas que se pueden cambiar", () => {
+  const cita = { ref: "c1", id: 9, servicio: "Corte", sede: "Centro", fecha: "mar 23 dic", hora: "10:00", profesional: "Lucía", estado: "Confirmada" };
+
+  test("la que el backend da por cambiable, sí", () => {
+    assert.equal(A.sePuedeCambiar({ ...cita, modificable: true }), true);
+  });
+
+  test("la que ya pasó, empezó o no está pendiente ni confirmada (modificable: false), no: el servidor la rechazaría tras gastar un turno", () => {
+    assert.equal(A.sePuedeCambiar({ ...cita, estado: "Completada", modificable: false }), false);
+    assert.equal(A.sePuedeCambiar({ ...cita, modificable: false }), false);
+  });
+
+  test("sin el dato (un backend de antes), sí, como hasta ahora", () => {
+    assert.equal(A.sePuedeCambiar(cita), true);
+    assert.equal(A.sePuedeCambiar({ ...cita, modificable: undefined }), true);
+  });
+});
+
 describe("textoDeVisitas: las visitas de un cliente encontrado", () => {
   test("ninguna, una o varias, con el número en el formato del idioma", () => {
     assert.equal(A.textoDeVisitas(0, traductor(es), numeroEs), "Sin visitas");

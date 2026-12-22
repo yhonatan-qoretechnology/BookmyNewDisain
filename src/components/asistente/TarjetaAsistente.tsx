@@ -14,7 +14,9 @@
    app, que es también como se ve la transcripción. En el del
    negocio (el dueño o el admin de sede, en el panel):
    · Cada cita de la agenda se puede mover, además de cancelar, y
-     el texto que se manda nombra al cliente.
+     el texto que se manda nombra al cliente. Solo las que aún se
+     pueden cambiar (sePuedeCambiar): una que ya pasó o ya está
+     atendida sale sin botones.
    · Lo que solo sirve en la app no manda nada: el extra sale sin
      botones, las opciones mandan solo el texto y el botón que abre
      una pantalla de la app no sale.
@@ -26,13 +28,15 @@
    «Ver la reserva» (en la reserva hecha y en la cita movida) sale
    solo con `onVerReserva`, y funciona en cualquier mensaje, no
    solo en el último: no manda nada al chat, abre el detalle de la
-   reserva en el panel.
+   reserva en el panel. Ese detalle no es un diálogo accesible (no
+   lleva role="dialog" ni recibe el foco), así que el botón no se
+   anuncia como uno.
 ============================================================ */
 import { useId } from "react";
 import type { ApiClienteEnTarjeta, ApiTarjetaNegocio } from "@/api/types";
 import { useI18n } from "@/i18n";
 import Icon from "@/components/ui/Icon";
-import { textoDeCita, textoDeCliente, textoDeVisitas, type AccionTarjeta, type ModoTarjetas } from "./acciones";
+import { sePuedeCambiar, textoDeCita, textoDeCliente, textoDeVisitas, type AccionTarjeta, type ModoTarjetas } from "./acciones";
 import styles from "./asistente.module.css";
 
 export type EnviarAccion = (texto: string, accion?: AccionTarjeta) => void;
@@ -90,10 +94,12 @@ function BotonesPropuesta({ propuesta, enviar }: { propuesta: string; enviar: En
   );
 }
 
-/** «Ver la reserva»: abre su detalle en el panel, en un diálogo. */
+/** «Ver la reserva»: abre su detalle en el panel (ReservaPopup). Sin
+    aria-haspopup="dialog": ese detalle no es un diálogo accesible, y el
+    lector de pantalla anunciaría uno que no llega. */
 function VerReserva({ texto, onClick }: { texto: string; onClick: () => void }) {
   return (
-    <button type="button" className={styles.botonSecundario} aria-haspopup="dialog" onClick={onClick}>
+    <button type="button" className={styles.botonSecundario} onClick={onClick}>
       <Icon name="calendar" aria-hidden />
       {texto}
     </button>
@@ -384,8 +390,9 @@ export default function TarjetaAsistente({
             {tarjeta.citas.map((c) =>
               negocio ? (
                 /* La agenda del negocio: hora, servicio, cliente y
-                   profesional; «Mover» y «Cancelar» en cada una. Cada
-                   botón dice, con aria-describedby, de qué cita es. */
+                   profesional; «Mover» y «Cancelar» en cada una que aún
+                   se pueda cambiar. Cada botón dice, con
+                   aria-describedby, de qué cita es. */
                 <li key={c.ref} className={`${styles.cita} ${styles.citaNegocio}`}>
                   <span id={`${base}-${c.ref}`} className={styles.opcionTexto}>
                     <b>
@@ -396,7 +403,7 @@ export default function TarjetaAsistente({
                       {c.fecha} · {c.sede} · {c.estado}
                     </span>
                   </span>
-                  {activa && (
+                  {activa && sePuedeCambiar(c) && (
                     <span className={styles.botonesCita}>
                       <button
                         type="button"
@@ -426,7 +433,7 @@ export default function TarjetaAsistente({
                     </span>
                     {c.cliente && <span>{c.cliente.nombre}</span>}
                   </span>
-                  {activa && (
+                  {activa && sePuedeCambiar(c) && (
                     <button
                       type="button"
                       className={styles.botonMini}

@@ -134,6 +134,34 @@ describe("avisoDeFalloChat: el aviso cuando un envío falla", () => {
   });
 });
 
+describe("esOcupado: un turno de la conversación sigue en marcha", () => {
+  test("solo un 409", () => {
+    assert.equal(A.esOcupado(new ApiError(409, "HTTP 409")), true);
+    for (const status of [400, 403, 429, 500]) assert.equal(A.esOcupado(new ApiError(status, "HTTP " + status)), false, String(status));
+    assert.equal(A.esOcupado(new TypeError("Failed to fetch")), false);
+  });
+});
+
+describe("avisoDeFalloNueva: el aviso cuando «Nueva conversación» falla", () => {
+  test("409 (un turno sigue en marcha): el texto del panel, en el idioma del panel, aunque el servidor mande otro", () => {
+    const e = new ApiError(409, "Todavía estoy con tu mensaje anterior.", { message: "Todavía estoy con tu mensaje anterior." });
+    assert.equal(A.avisoDeFalloNueva(e, traductor(es)), "Todavía estoy con tu mensaje anterior. Cuando acabe, podrás empezar una conversación nueva.");
+    assert.equal(A.avisoDeFalloNueva(e, traductor(en)), "I'm still working on your previous message. When it's done, you can start a new conversation.");
+  });
+
+  test("no es el 409 de un envío, que invita a reenviar el mensaje", () => {
+    const e = new ApiError(409, "x");
+    for (const dic of [es, en]) assert.notEqual(A.avisoDeFalloNueva(e, traductor(dic)), A.avisoDeFalloChat(e, traductor(dic)));
+  });
+
+  test("lo demás, como cualquier error: el 403 con el texto del servidor, sin red y 5xx en palabras del usuario", () => {
+    const t = traductor(es);
+    assert.equal(A.avisoDeFalloNueva(new ApiError(403, "El asistente está apagado en tu negocio."), t), "El asistente está apagado en tu negocio.");
+    assert.equal(A.avisoDeFalloNueva(new TypeError("Failed to fetch"), t), es.asistente.sinConexion);
+    assert.equal(A.avisoDeFalloNueva(new ApiError(502, "HTTP 502"), t), "El servidor respondió con un error (502). Inténtalo de nuevo.");
+  });
+});
+
 describe("textos de los avisos, en es y en", () => {
   /* El chat ya no es solo de prueba: el del negocio (ChatAsistente) se
      anuncia como «Conversación». */

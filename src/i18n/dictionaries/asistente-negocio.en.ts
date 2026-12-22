@@ -17,6 +17,7 @@ const asistenteNegocioEn: AsistenteNegocioDictionary = {
   restantesNinguno: "You have no messages left today",
   sede: "Branch: {sede}",
   nueva: "New conversation",
+  nuevaOcupada: "I'm still working on your previous message. When it's done, you can start a new conversation.",
 
   conversacion: "Conversation",
   cargandoConversacion: "Loading the conversation…",
@@ -67,6 +68,7 @@ const asistenteNegocioEn: AsistenteNegocioDictionary = {
     },
   },
   comprobar: "Check again",
+  falloComprobar: "Couldn't check right now. It may be the connection or the server: try again in a moment.",
 
   falloTitulo: "Couldn't load the assistant",
   falloTexto: "It may be the connection or the server. Try again in a moment.",

@@ -33,6 +33,9 @@ const asistenteNegocioEs = {
      sede, con la suya (se enseña detrás del negocio). */
   sede: "Sede: {sede}",
   nueva: "Nueva conversación",
+  /* «Nueva conversación» mientras un turno sigue en marcha (409): el
+     servidor no la cierra hasta que acabe, para que se vea lo que hizo. */
+  nuevaOcupada: "Todavía estoy con tu mensaje anterior. Cuando acabe, podrás empezar una conversación nueva.",
 
   /* El chat */
   /* El nombre corto de la lista de mensajes: lo dice el lector de
@@ -99,6 +102,8 @@ const asistenteNegocioEs = {
   },
   /* Vuelve a pedir el estado desde el aviso de por qué no está disponible */
   comprobar: "Volver a comprobar",
+  /* Debajo del aviso, si volver a comprobar falló */
+  falloComprobar: "No se pudo comprobar ahora. Puede ser la conexión o el servidor: vuelve a intentarlo en un momento.",
 
   /* Si no se pudo cargar el estado */
   falloTitulo: "No se pudo cargar el asistente",

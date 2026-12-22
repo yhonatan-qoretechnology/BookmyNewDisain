@@ -18,6 +18,9 @@
 .pagina {
   display: contents;
   --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  /* --red da 3.76:1 sobre blanco; con el texto principal pasa de 5.5:1
+     en los dos temas (como en el chat) */
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
 }
 
 /* Cabecera: avatar · nombre y, debajo, «En línea» y los mensajes que
@@ -95,6 +98,20 @@
 .aviso > svg { width: 40px; height: 40px; color: var(--as-mudo); }
 .avisoTitulo { font-size: 16px; font-weight: 800; color: var(--navy-900); letter-spacing: -.01em; }
 .avisoTexto { max-width: 56ch; font-size: 13.5px; line-height: 1.55; color: var(--as-mudo); }
+/* «Volver a comprobar» falló: debajo del porqué, con un icono y en rojo
+   legible (forma y color, no solo color) */
+.falloAlComprobar {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 56ch;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--as-rojo);
+}
+.falloAlComprobar svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .aviso button { margin-top: 6px; }
 
 /* Esqueleto: «Nueva conversación» como en el chat, una píldora con

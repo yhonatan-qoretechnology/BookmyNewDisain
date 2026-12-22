@@ -4,7 +4,9 @@
    ------------------------------------------------------------
    Widget flotante (esquina inferior derecha) con tres estados:
      CLOSED  → solo el botón flotante
-     TOOLTIP → tarjeta de saludo (se muestra una vez por navegador)
+     TOOLTIP → tarjeta de saludo (se muestra una vez por navegador;
+               no en la página del Asistente Bookmy, donde tapaba el
+               campo de texto y el botón de enviar de su chat)
      OPEN    → ventana con las preguntas frecuentes
 
    · El contenido vive en el diccionario i18n (`chatbot.faq`), así
@@ -13,9 +15,10 @@
      usuario no puede ver (p. ej. Empresas es de superadmin).
    · "Hablar con el equipo" abre el módulo de Comunicación real.
 ============================================================ */
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { navParaSesion, ROUTES } from "@/constants";
+import { retirarSaludo, saludoPermitido } from "@/components/asistente/saludoAyuda";
 import { useSession } from "@/context/SessionContext";
 import { useI18n } from "@/i18n";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -61,25 +64,35 @@ export default function Chatbot() {
   const [state, setState] = useState<ChatState>("CLOSED");
   const [pregunta, setPregunta] = useState<string | null>(null);
   const reduce = useReducedMotion();
-
-  /* El saludo aparece solo la primera vez (evita desajuste de
-     hidratación: el estado inicial siempre es CLOSED en el servidor) */
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(SEEN_KEY)) return;
-    } catch { /* almacenamiento bloqueado */ }
-    setState("TOOLTIP");
-    /* Y se retira solo: el saludo tapaba la esquina de la tabla hasta que
-       alguien lo cerraba a mano. */
-    const id = window.setTimeout(() => {
-      setState((actual) => (actual === "TOOLTIP" ? "CLOSED" : actual));
-    }, 9000);
-    return () => clearTimeout(id);
-  }, []);
+  /* En la página del Asistente Bookmy el saludo no sale: su globo tapaba
+     el campo de texto y el botón de enviar del chat (saludoAyuda.ts). */
+  const ruta = usePathname();
+  const conSaludo = saludoPermitido(ruta);
+  /* La página con que se abrió el panel: el saludo se decide al cargar */
+  const saludoAlCargar = useRef(conSaludo);
 
   const marcarVisto = useCallback(() => {
     try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* noop */ }
   }, []);
+
+  /* El saludo aparece solo la primera vez (evita desajuste de
+     hidratación: el estado inicial siempre es CLOSED en el servidor).
+     Si se carga en la página del asistente, no sale: saldrá al cargar
+     otra. */
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(SEEN_KEY)) return;
+    } catch { /* almacenamiento bloqueado */ }
+    if (!saludoAlCargar.current) return;
+    setState("TOOLTIP");
+    /* Y se retira solo: el saludo tapaba la esquina de la tabla hasta que
+       alguien lo cerraba a mano. Al retirarse cuenta como visto: si no,
+       salía otra vez en cada carga. */
+    return retirarSaludo(
+      () => setState((actual) => (actual === "TOOLTIP" ? "CLOSED" : actual)),
+      marcarVisto
+    );
+  }, [marcarVisto]);
 
   const cerrar = useCallback(() => {
     setState("CLOSED");
@@ -119,9 +132,10 @@ export default function Chatbot() {
 
   return (
     <div className={styles.wrap}>
-      {/* ── Saludo inicial ── */}
+      {/* ── Saludo inicial ── (si se pasa a la página del asistente
+          mientras se ve, se quita: taparía su chat) */}
       <AnimatePresence>
-      {state === "TOOLTIP" && (
+      {state === "TOOLTIP" && conSaludo && (
         <motion.div
           className={styles.tooltip}
           role="dialog"

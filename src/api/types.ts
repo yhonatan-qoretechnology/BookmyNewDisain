@@ -2017,6 +2017,10 @@ export type ApiTarjetaAsistente =
       citas: {
         ref: string; id: number; servicio: string; sede: string; fecha: string; hora: string; profesional: string; estado: string;
         cliente?: ApiClienteEnTarjeta;
+        /** false: ya no se puede cancelar ni mover (empezó o pasó, o no
+            está pendiente ni confirmada); la tarjeta no ofrece «Mover»
+            ni «Cancelar». Sin el campo, se ofrecen. */
+        modificable?: boolean;
       }[];
     }
   | { tipo: "accion"; texto: string; pantalla: string; params: Record<string, string | number> }
