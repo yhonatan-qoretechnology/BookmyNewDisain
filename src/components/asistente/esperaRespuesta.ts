@@ -1,14 +1,15 @@
 /* ============================================================
    Asistente Bookmy — la respuesta que aún no ha llegado
    ------------------------------------------------------------
-   Sin React, aparte de ChatPrueba para poder probarlo solo. Es
-   lógica pura salvo conPlazo, que usa un temporizador. Sus pruebas
-   están en pruebas/esperaRespuesta.test.mjs.
+   Sin React, aparte de los chats (ChatAsistente y ChatPrueba)
+   para poder probarlo solo. Es lógica pura salvo conPlazo, que
+   usa un temporizador. Sus pruebas están en
+   pruebas/esperaRespuesta.test.mjs.
 
    Si la conversación guardada acaba en un mensaje del usuario,
    su respuesta aún no está: el chat se abrió a mitad de un turno,
    o un envío falló aquí pero el servidor sí lo guardó y sigue con
-   él. Mientras tanto, ChatPrueba para los botones de las tarjetas
+   él. Mientras tanto, el chat para los botones de las tarjetas
    y relee la conversación cada poco, para enseñar la respuesta en
    cuanto esté.
 

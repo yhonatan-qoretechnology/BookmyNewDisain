@@ -1,5 +1,6 @@
 /* ============================================================
-   Asistente Bookmy — chat de prueba y transcripciones
+   Asistente Bookmy — los chats (el del negocio, ChatAsistente, y
+   el de prueba de antes, ChatPrueba) y las transcripciones
    Todo cuelga de los tokens del panel: claro, oscuro y el color
    de marca que elija cada negocio salen solos.
 ============================================================ */
@@ -404,7 +405,7 @@
 
 /* Botones dentro de las tarjetas: píldoras de 44 px de alto */
 .botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
-.botonPrincipal, .botonSecundario, .botonPeligro, .botonMini {
+.botonPrincipal, .botonSecundario, .botonPeligro, .botonMini, .botonMiniNeutro {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -426,6 +427,10 @@
    #101a24 a pelo, como pide MASTER para un oscuro que no cambie con el tema. */
 .botonPeligro { background: color-mix(in srgb, var(--red) 80%, #101a24); color: #fff; }
 .botonMini { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--as-rojo); border-color: color-mix(in oklab, var(--red) 40%, var(--border)); }
+/* «Mover» en la agenda del negocio: como «Cancelar», pero sin rojo */
+.botonMiniNeutro { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--navy-900); border-color: var(--border); }
+.botonMiniNeutro:hover { border-color: var(--slate-300); }
+.botonSecundario svg { width: 15px; height: 15px; }
 .botonPrincipal:hover, .botonPeligro:hover { opacity: .9; }
 
 .accion { display: flex; flex-direction: column; gap: 4px; }
@@ -447,28 +452,32 @@
    y sobre el fondo oscuro se quedaba en 2.7:1. Aclarado, pasa de 5:1. */
 :global([data-theme="dark"]) .etiqueta,
 :global([data-theme="dark"]) .hora,
-:global([data-theme="dark"]) .botonFalso {
+:global([data-theme="dark"]) .botonFalso,
+:global([data-theme="dark"]) .cliente svg {
   color: color-mix(in srgb, var(--teal-700) 60%, var(--navy-900));
 }
 
 /* Foco visible en todo lo que se pulsa */
 .opcion:focus-visible, .chip:focus-visible, .sugerencia:focus-visible, .enviar:focus-visible,
-.botonPrincipal:focus-visible, .botonSecundario:focus-visible, .botonPeligro:focus-visible, .botonMini:focus-visible {
+.botonPrincipal:focus-visible, .botonSecundario:focus-visible, .botonPeligro:focus-visible, .botonMini:focus-visible,
+.botonMiniNeutro:focus-visible, .nueva:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 /* La lista de mensajes recoge el foco del botón que manda algo (ver
-   enviar en ChatPrueba), y se llega a ella con Tab para desplazarla.
-   Su anillo va por dentro: .chat corta lo que sobresale. */
+   enviar en ChatAsistente y en ChatPrueba), y se llega a ella con Tab
+   para desplazarla. Su anillo va por dentro: .chat corta lo que
+   sobresale. */
 .chat .mensajes:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 /* Área táctil de 44 px en pantallas táctiles (MASTER). El ↻ de la
-   cabecera es un IconButton, que en táctil se queda en 40 px. */
+   cabecera del chat de prueba es un IconButton, que en táctil se queda
+   en 40 px. */
 @media (hover: none) {
-  .botonMini, .sugerencia { min-height: 44px; }
+  .botonMini, .botonMiniNeutro, .sugerencia, .nueva { min-height: 44px; }
   .cabecera .reiniciar { width: 44px; height: 44px; }
 }
 
@@ -477,6 +486,149 @@
   .cabecera { gap: 10px; padding: 12px; }
   .fila { max-width: 94%; }
   .tarjeta { min-width: 0; }
+}
+
+/* ── Chat del negocio (ChatAsistente) ───────────────────────── */
+/* Ocupa el alto de la ventana, quitando la barra de arriba y el título
+   de la pantalla. Debajo deja sitio al botón de ayuda del panel (fijo
+   abajo a la derecha, 58 px a 24 px del borde): si no, tapaba el botón
+   de enviar. Primero 100vh, para los navegadores sin dvh. Va después
+   de las reglas de .chat: estas ganan también en el móvil. */
+.chatPagina {
+  height: calc(100vh - 270px);
+  height: calc(100dvh - 270px);
+  min-height: 420px;
+  max-height: none;
+  margin-bottom: 64px;
+  box-shadow: var(--shadow-soft), var(--highlight);
+}
+/* Líneas que se lean bien también en una pantalla ancha */
+.chatPagina .fila { max-width: min(86%, 760px); }
+
+/* Cabecera: el nombre del asistente y, debajo, con qué negocio (y
+   sede) trabaja; luego «En línea» y los mensajes que quedan hoy. */
+.nombre {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--navy-900);
+  overflow-wrap: anywhere;
+}
+.contexto { font-size: 12.5px; color: var(--as-mudo); overflow-wrap: anywhere; }
+
+/* «Nueva conversación»: píldora con su texto; en el móvil, solo el + */
+.nueva {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--navy-900);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.nueva svg { width: 15px; height: 15px; flex: none; }
+.nueva:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+.nueva:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Mientras llega la conversación guardada: una burbuja vacía. Dos
+   clases, para ganar al redondeo del hueso (Skeleton). */
+.chat .cargando { max-width: 100%; border-radius: 18px 18px 18px 6px; }
+/* Solo para el lector de pantalla */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Tarjetas del negocio ───────────────────────────────────── */
+/* Para quién es la cita, o de quién era: icono, nombre y, en gris, el
+   contacto (llega enmascarado). */
+.cliente {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--navy-900);
+}
+.cliente svg { width: 15px; height: 15px; flex: none; color: var(--teal-700); }
+.clienteTexto, .datoTexto { min-width: 0; overflow-wrap: anywhere; }
+
+/* «Aún no ha reservado contigo», debajo del nombre y el contacto:
+   forma (punto) y color, con texto que se lea en los dos temas. Dos
+   clases, para ganar a «.opcionTexto span». */
+.opcionTexto .insignia {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--amber) 14%, transparent);
+  color: var(--navy-900);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.insignia::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+/* Una cita de la agenda: lo que dice a la izquierda y «Mover» y
+   «Cancelar» a la derecha; si no caben, los botones bajan debajo. */
+.citaNegocio { flex-wrap: wrap; }
+.citaNegocio .opcionTexto { flex: 1 1 200px; gap: 1px; }
+.botonesCita { flex: none; display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+/* Antes y después de mover una cita, cada uno con su nombre */
+.cambio {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.cambio dt { font-weight: 700; color: var(--as-mudo); }
+.cambio dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.antes { color: var(--as-mudo); }
+.despues { font-weight: 700; color: var(--navy-900); }
+
+/* Lo que avisa el alta de un cliente, o lo que pasó al darlo de alta */
+.notaAlta { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--as-mudo); }
+
+@media (max-width: 860px) {
+  .chatPagina {
+    height: calc(100vh - 236px);
+    height: calc(100dvh - 236px);
+    margin-bottom: 60px;
+  }
+}
+@media (max-width: 600px) {
+  .chatPagina .fila { max-width: 94%; }
+  .nueva { width: 44px; height: 44px; padding: 0; }
+  .nuevaTexto { display: none; }
 }
 
 /* ── Transcripción (modal) ──────────────────────────────────── */

@@ -15,12 +15,33 @@ const asistenteNegocioEn: AsistenteNegocioDictionary = {
   restantes: "You have {n} messages left today",
   restantesUno: "You have {n} message left today",
   restantesNinguno: "You have no messages left today",
-
-  agendaNegocio: "Works with the schedule of {negocio}",
-  sedes: "Branches: {sedes}",
   sede: "Branch: {sede}",
+  nueva: "New conversation",
+
+  conversacion: "Conversation",
+  cargandoConversacion: "Loading the conversation…",
+  falloConversacion: "Couldn't load your conversation. If you write, a new one will start.",
   ejemplos: "You can ask it, for example:",
-  proximamente: "Soon you'll be able to write to it here to book, cancel and move appointments.",
+
+  para: "For",
+  citaDe: "Appointment for",
+  deFuera: "Hasn't booked with you yet",
+  visitas: "{n} visits",
+  visitasUno: "{n} visit",
+  visitasNinguna: "No visits yet",
+  mover: "Move",
+  textoCancelarCita: "I want to cancel {c}'s appointment: {s}, {f} at {h}",
+  textoCancelarCitaSinCliente: "I want to cancel the {s} appointment on {f} at {h}",
+  textoMoverCita: "I want to move {c}'s appointment: {s}, {f} at {h}",
+  textoMoverCitaSinCliente: "I want to move the {s} appointment on {f} at {h}",
+  cambioPregunta: "Move this appointment?",
+  antes: "Before",
+  despues: "After",
+  citaMovida: "Appointment moved",
+  altaTitulo: "Add this client?",
+  clienteCreado: "Client added",
+  verReserva: "View booking",
+  verReservaHora: "View the {h} booking",
 
   motivos: {
     apagado: {
@@ -45,10 +66,15 @@ const asistenteNegocioEn: AsistenteNegocioDictionary = {
         "The assistant works with the schedule of your business or your branch, and your account has none active. If you think this is a mistake, talk to the Bookmy team.",
     },
   },
+  comprobar: "Check again",
 
   falloTitulo: "Couldn't load the assistant",
   falloTexto: "It may be the connection or the server. Try again in a moment.",
   reintentar: "Try again",
+
+  agendaNegocio: "Works with the schedule of {negocio}",
+  sedes: "Branches: {sedes}",
+  proximamente: "Soon you'll be able to write to it here to book, cancel and move appointments.",
 };
 
 export default asistenteNegocioEn;

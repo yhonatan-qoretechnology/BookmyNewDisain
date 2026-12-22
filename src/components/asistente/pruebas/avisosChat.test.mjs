@@ -1,6 +1,7 @@
 /* ============================================================
    Pruebas de avisosChat.ts (los avisos y la cuenta de la cabecera
-   del chat de prueba) y de los textos de esos avisos en es y en.
+   de los chats: el del negocio y el de prueba) y de los textos de
+   esos avisos en es y en.
      node --test src/components/asistente/pruebas/
      node --test src/components/asistente/pruebas/avisosChat.test.mjs
 ============================================================ */
@@ -41,6 +42,67 @@ describe("cuentaDeRespuesta: la cuenta de la cabecera va por el día del servido
   });
 });
 
+describe("cuentaDeLectura: la cuenta que trae el estado o la conversación del negocio", () => {
+  test("una lectura no dice la hora del servidor: el día sale de cuándo se pidió, con el desfase ya conocido", () => {
+    assert.deepEqual(A.cuentaDeLectura(12, 0, AHORA, null), { n: 12, tope: 0, dia: "2026-12-17", desfase: 0 });
+    assert.deepEqual(A.cuentaDeLectura(12, 0, AHORA, -4 * MIN), { n: 12, tope: 0, dia: "2026-12-17", desfase: -4 * MIN });
+    /* A las 23:58 de aquí, con el servidor 3 min por delante, allí ya es el día siguiente */
+    const casiMedianoche = Date.UTC(2026, 11, 17, 23, 58, 0);
+    assert.equal(A.cuentaDeLectura(5, 0, casiMedianoche, 3 * MIN).dia, "2026-12-18");
+  });
+
+  test("sin un número que se pueda enseñar, sin cuenta: se queda la que había", () => {
+    for (const valor of [null, undefined, "5", -1, 2.5, Number.NaN]) assert.equal(A.cuentaDeLectura(valor, 0, AHORA, null), null, String(valor));
+  });
+
+  test("0 es una cuenta: «No te quedan mensajes hoy»", () => {
+    assert.deepEqual(A.cuentaDeLectura(0, 0, AHORA, null), { n: 0, tope: 0, dia: "2026-12-17", desfase: 0 });
+  });
+});
+
+describe("mismaCuenta: una relectura que dice lo mismo no cambia la cuenta", () => {
+  test("igual en todo: la misma; cualquier diferencia: otra", () => {
+    const c = { n: 3, tope: 0, dia: "2026-12-17", desfase: 0 };
+    assert.equal(A.mismaCuenta(c, { ...c }), true);
+    assert.equal(A.mismaCuenta(null, null), true);
+    for (const cambio of [{ n: 2 }, { tope: 80 }, { dia: "2026-12-18" }, { desfase: 1 }]) assert.equal(A.mismaCuenta(c, { ...c, ...cambio }), false, JSON.stringify(cambio));
+    assert.equal(A.mismaCuenta(c, null), false);
+    assert.equal(A.mismaCuenta(null, c), false);
+  });
+});
+
+describe("esSinAcceso: el servidor dice que ya no se puede usar", () => {
+  test("solo un 403: la página vuelve a pedir el estado", () => {
+    assert.equal(A.esSinAcceso(new ApiError(403, "HTTP 403")), true);
+    for (const status of [400, 401, 404, 409, 429, 500]) assert.equal(A.esSinAcceso(new ApiError(status, "HTTP " + status)), false, String(status));
+    assert.equal(A.esSinAcceso(new TypeError("Failed to fetch")), false);
+  });
+
+  test("y no pudo llegar: el aviso va enseguida, sin esperar a releer", () => {
+    assert.equal(A.pudoLlegar(new ApiError(403, "HTTP 403")), false);
+  });
+});
+
+describe("textoRestantesHoy: «Te quedan N mensajes hoy», en los dos chats", () => {
+  test("el de prueba sigue con sus textos (asistente)", () => {
+    const t = traductor(es);
+    const n = (x) => new Intl.NumberFormat("es-ES").format(x);
+    assert.equal(A.textoRestantesHoy(53, t, n), "Te quedan 53 mensajes hoy");
+    assert.equal(A.textoRestantesHoy(1, t, n), "Te queda 1 mensaje hoy");
+    assert.equal(A.textoRestantesHoy(0, t, n), "No te quedan mensajes hoy");
+  });
+
+  test("el del negocio, con los suyos (asistenteNegocio), en es y en", () => {
+    const n = (x) => new Intl.NumberFormat("en-GB").format(x);
+    assert.equal(A.textoRestantesHoy(1500, traductor(es), (x) => new Intl.NumberFormat("es-ES").format(x), "asistenteNegocio"), "Te quedan 1500 mensajes hoy");
+    assert.equal(A.textoRestantesHoy(1, traductor(es), String, "asistenteNegocio"), "Te queda 1 mensaje hoy");
+    assert.equal(A.textoRestantesHoy(0, traductor(es), String, "asistenteNegocio"), "No te quedan mensajes hoy");
+    assert.equal(A.textoRestantesHoy(1500, traductor(en), n, "asistenteNegocio"), "You have 1,500 messages left today");
+    assert.equal(A.textoRestantesHoy(1, traductor(en), n, "asistenteNegocio"), "You have 1 message left today");
+    assert.equal(A.textoRestantesHoy(0, traductor(en), n, "asistenteNegocio"), "You have no messages left today");
+  });
+});
+
 describe("pudoLlegar: si un envío que falla pudo llegar al servidor, el aviso espera a releer", () => {
   test("sin respuesta (TypeError), 409 y 5xx: pudo llegar", () => {
     assert.equal(A.pudoLlegar(new TypeError("Failed to fetch")), true);
@@ -73,9 +135,11 @@ describe("avisoDeFalloChat: el aviso cuando un envío falla", () => {
 });
 
 describe("textos de los avisos, en es y en", () => {
+  /* El chat ya no es solo de prueba: el del negocio (ChatAsistente) se
+     anuncia como «Conversación». */
   test("la lista se anuncia con un nombre corto", () => {
-    assert.equal(es.asistente.conversacionPrueba, "Conversación de prueba");
-    assert.equal(en.asistente.conversacionPrueba, "Test conversation");
+    assert.equal(es.asistenteNegocio.conversacion, "Conversación");
+    assert.equal(en.asistenteNegocio.conversacion, "Conversation");
   });
 
   test("si al acabar la espera no se puede comprobar, el aviso dice que el mensaje llegó y no invita a reenviarlo", () => {

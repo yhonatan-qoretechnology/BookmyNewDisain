@@ -8,7 +8,11 @@
    t("asistenteNegocio.enLinea").
 
    Viven aparte de es.ts para poder cambiarlos sin tocar el
-   bloque `asistente`, que es el del control del superadmin.
+   bloque `asistente`, que es el del control del superadmin. El
+   chat y sus tarjetas también usan textos de ese bloque que son
+   iguales en los dos chats (escribir, enviar, los avisos de
+   fallo, Confirmar…). Aquí van los propios del negocio y los que
+   cambian en él.
 
    El saludo y las sugerencias NO están aquí: los manda el backend
    en el idioma de la cuenta (GET asistente-bookmy/negocio/estado).
@@ -25,14 +29,47 @@ const asistenteNegocioEs = {
   restantes: "Te quedan {n} mensajes hoy",
   restantesUno: "Te queda {n} mensaje hoy",
   restantesNinguno: "No te quedan mensajes hoy",
-
-  /* Con qué agenda trabaja: la del negocio entero (dueño) o la de una
-     sede (admin de sede) */
-  agendaNegocio: "Trabaja con la agenda de {negocio}",
-  sedes: "Sedes: {sedes}",
+  /* Con qué negocio trabaja: el dueño, con todas sus sedes; el admin de
+     sede, con la suya (se enseña detrás del negocio). */
   sede: "Sede: {sede}",
+  nueva: "Nueva conversación",
+
+  /* El chat */
+  /* El nombre corto de la lista de mensajes: lo dice el lector de
+     pantalla al llegar a ella (sin nombre, la leería entera). */
+  conversacion: "Conversación",
+  cargandoConversacion: "Cargando la conversación…",
+  falloConversacion: "No se pudo cargar tu conversación. Si escribes, empezará una nueva.",
+  /* El nombre del grupo de sugerencias, para el lector de pantalla */
   ejemplos: "Puedes pedirle, por ejemplo:",
-  proximamente: "Muy pronto podrás escribirle aquí para reservar, cancelar y mover citas.",
+
+  /* Tarjetas: para quién es la cita */
+  para: "Para",
+  citaDe: "Cita de",
+  /* La tarjeta de clientes encontrados */
+  deFuera: "Aún no ha reservado contigo",
+  visitas: "{n} visitas",
+  visitasUno: "{n} visita",
+  visitasNinguna: "Sin visitas",
+  /* La agenda: cada cita se puede cancelar o mover. Lo que se manda al
+     tocarlo se ve en el chat como si lo hubieras escrito: {c} es el
+     cliente, {s} el servicio, {f} el día y {h} la hora. */
+  mover: "Mover",
+  textoCancelarCita: "Quiero cancelar la cita de {c}: {s}, {f} a las {h}",
+  textoCancelarCitaSinCliente: "Quiero cancelar la cita de {s} del {f} a las {h}",
+  textoMoverCita: "Quiero mover la cita de {c}: {s}, {f} a las {h}",
+  textoMoverCitaSinCliente: "Quiero mover la cita de {s} del {f} a las {h}",
+  /* Mover una cita: la propuesta y la cita ya movida */
+  cambioPregunta: "¿Mover esta cita?",
+  antes: "Antes",
+  despues: "Después",
+  citaMovida: "Cita movida",
+  /* Dar de alta a un cliente: la propuesta y el cliente ya creado */
+  altaTitulo: "¿Dar de alta a este cliente?",
+  clienteCreado: "Cliente dado de alta",
+  /* Abre el detalle de la reserva del panel */
+  verReserva: "Ver la reserva",
+  verReservaHora: "Ver la reserva de las {h}",
 
   /* Por qué no está disponible: el `motivo` de GET negocio/estado.
      Con «sin_plan» la página enseña el candado de Pro, como los demás
@@ -60,11 +97,18 @@ const asistenteNegocioEs = {
         "El asistente trabaja con la agenda de tu negocio o de tu sede, y tu cuenta no tiene ninguno activo. Si crees que es un error, habla con el equipo de Bookmy.",
     },
   },
+  /* Vuelve a pedir el estado desde el aviso de por qué no está disponible */
+  comprobar: "Volver a comprobar",
 
   /* Si no se pudo cargar el estado */
   falloTitulo: "No se pudo cargar el asistente",
   falloTexto: "Puede ser la conexión o el servidor. Vuelve a intentarlo en un momento.",
   reintentar: "Reintentar",
+
+  /* De la vista provisional de antes del chat. Ya no se usan. */
+  agendaNegocio: "Trabaja con la agenda de {negocio}",
+  sedes: "Sedes: {sedes}",
+  proximamente: "Muy pronto podrás escribirle aquí para reservar, cancelar y mover citas.",
 };
 
 export default asistenteNegocioEs;

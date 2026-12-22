@@ -1,7 +1,8 @@
 /* ============================================================
-   Asistente Bookmy — avisos del chat de prueba
+   Asistente Bookmy — avisos del chat
    ------------------------------------------------------------
-   Sin React, aparte de ChatPrueba para poder probarlo solo. Es
+   Sin React, aparte de los chats (ChatAsistente, el del negocio, y
+   ChatPrueba, el de prueba de antes) para poder probarlo solo. Es
    lógica pura salvo vigilarCuenta, que usa los temporizadores y
    los eventos del navegador.
 ============================================================ */
@@ -21,6 +22,13 @@ const ESPERA_POR_DEFECTO = 10;
 export const pudoLlegar = (e: unknown): boolean =>
   e instanceof TypeError || (e instanceof ApiError && (e.status === 409 || e.status >= 500));
 
+/** ¿El servidor dice que ya no se puede usar (403)? En el negocio pasa
+    si, con el chat abierto, el superadmin lo apaga o el plan deja de
+    ser Pro. El 403 se rechaza antes de guardar nada (no pudoLlegar): el
+    aviso va enseguida, y la página vuelve a pedir el estado para
+    enseñar por qué. */
+export const esSinAcceso = (e: unknown): boolean => e instanceof ApiError && e.status === 403;
+
 /** El aviso cuando un envío falla:
     · 429: los segundos que diga el servidor (retryAfterSeconds).
     · 409: otro turno de esta conversación sigue en marcha. Siempre el
@@ -38,11 +46,18 @@ export function avisoDeFalloChat(e: unknown, t: Traducir): string {
 }
 
 /** «Te quedan 53 mensajes hoy», con lo que dijo el servidor en su
-    última respuesta. Es el tope por usuario y día, que también cuenta
-    los mensajes de prueba del superadmin. */
-export function textoRestantesHoy(n: number, t: Traducir, formato: (n: number) => string): string {
-  if (n <= 0) return t("asistente.restantesNinguno");
-  return t(n === 1 ? "asistente.restantesUno" : "asistente.restantes", { n: formato(n) });
+    última respuesta. Es el tope por usuario y día, que cuenta todos los
+    canales; en el negocio, lo que quede antes entre ese y el del
+    negocio. `espacio`: el bloque del diccionario con el texto, el del
+    chat de prueba (asistente) o el del negocio (asistenteNegocio). */
+export function textoRestantesHoy(
+  n: number,
+  t: Traducir,
+  formato: (n: number) => string,
+  espacio: "asistente" | "asistenteNegocio" = "asistente"
+): string {
+  if (n <= 0) return t(`${espacio}.restantesNinguno`);
+  return t(n === 1 ? `${espacio}.restantesUno` : `${espacio}.restantes`, { n: formato(n) });
 }
 
 /** restantesHoy de una respuesta, si es un número que se pueda enseñar. */
@@ -107,6 +122,24 @@ export function cuentaDeRespuesta(
   const dia = diaUtc(enviado + desfase);
   return dia === null ? null : { n, tope, dia, desfase };
 }
+
+/** La cuenta que trae una lectura (el estado, la conversación o la
+    conversación nueva del negocio), o null si no trae una que se pueda
+    enseñar. Una lectura no dice la hora del servidor: el día sale de
+    `leido` (Date.now() aquí al pedirla) con el desfase ya conocido, el
+    de la última respuesta del chat. Sin él, el reloj de aquí. */
+export function cuentaDeLectura(valor: unknown, tope: number, leido: number, desfase: number | null): CuentaRestantes | null {
+  const n = restantesDe(valor);
+  if (n === null) return null;
+  const d = desfase ?? 0;
+  const dia = diaUtc(leido + d);
+  return dia === null ? null : { n, tope, dia, desfase: d };
+}
+
+/** ¿Dicen lo mismo? Así una relectura que trae la misma cuenta no la
+    cambia (ni vuelve a vigilarla). */
+export const mismaCuenta = (a: CuentaRestantes | null, b: CuentaRestantes | null): boolean =>
+  a === b || (!!a && !!b && a.n === b.n && a.tope === b.tope && a.dia === b.dia && a.desfase === b.desfase);
 
 /** La cuenta cuando un envío falló aquí pero el servidor sí guardó el
     mensaje: ya cuenta para el tope, así que queda uno menos. Salvo un

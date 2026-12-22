@@ -65,6 +65,7 @@ import { useUi } from "@/context/UiContext";
 import Icon from "@/components/ui/Icon";
 import { IconButton } from "@/components/ui/Button";
 import MensajesAsistente from "./MensajesAsistente";
+import { accionDeLaApp } from "./acciones";
 import { textoDeError } from "./errores";
 import {
   avisoDeFalloChat,
@@ -592,7 +593,9 @@ export default function ChatPrueba({
             )}
           </div>
         )}
-        <MensajesAsistente mensajes={mensajes} onAccion={pendiente ? undefined : (txt, accion) => void enviar(txt, accion)} />
+        {/* Las tarjetas de la app solo mandan acciones de la app: accionDeLaApp
+            es para el tipo (las tarjetas también saben mandar las del negocio) */}
+        <MensajesAsistente mensajes={mensajes} onAccion={pendiente ? undefined : (txt, accion) => void enviar(txt, accionDeLaApp(accion))} />
         {escribiendo && (
           <div className={`${styles.fila} ${styles.filaAsistente}`}>
             <div className={`${styles.burbuja} ${styles.burbujaAsistente} ${styles.escribiendo}`} role="status" aria-label={t("asistente.escribiendo")}>

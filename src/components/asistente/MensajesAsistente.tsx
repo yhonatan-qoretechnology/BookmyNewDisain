@@ -5,13 +5,20 @@
    Solo pinta. Los botones de las tarjetas funcionan únicamente
    en la última respuesta del asistente (las anteriores ya no
    valen: el hueco o la propuesta pueden haber cambiado).
+   «Ver la reserva» sí funciona en todas: no manda nada al chat,
+   solo abre el detalle de la reserva (TarjetaAsistente).
+
+   Pinta los mensajes de la app y los del negocio: los del negocio
+   traen más tarjetas (ApiTarjetaNegocio), y las de la app son
+   parte de ellas.
 ============================================================ */
-import type { ApiConversacionAsistenteDetalle, ApiMensajeAsistente } from "@/api/types";
+import type { ApiConversacionAsistenteDetalle, ApiMensajeVisibleNegocio } from "@/api/types";
 import { useI18n } from "@/i18n";
 import TarjetaAsistente, { type EnviarAccion } from "./TarjetaAsistente";
+import type { ModoTarjetas } from "./acciones";
 import styles from "./asistente.module.css";
 
-type MensajeConDetalle = ApiMensajeAsistente &
+type MensajeConDetalle = ApiMensajeVisibleNegocio &
   Partial<Pick<ApiConversacionAsistenteDetalle["mensajes"][number], "herramientas" | "error" | "modelo" | "tokensEntrada" | "tokensSalida">>;
 type Herramienta = NonNullable<MensajeConDetalle["herramientas"]>[number];
 
@@ -28,12 +35,18 @@ export default function MensajesAsistente({
   mensajes,
   onAccion,
   detalle = false,
+  modo = "app",
+  onVerReserva,
 }: {
   mensajes: MensajeConDetalle[];
   /** Sin él, las tarjetas no tienen botones (transcripción). */
   onAccion?: EnviarAccion;
   /** Enseña qué herramientas usó cada respuesta (para el superadmin). */
   detalle?: boolean;
+  /** De qué chat son las tarjetas (acciones.ts). Por defecto, el de la app. */
+  modo?: ModoTarjetas;
+  /** «Ver la reserva» en las tarjetas que la tienen, en todos los mensajes. */
+  onVerReserva?: (citaId: number) => void;
 }) {
   const { t, locale } = useI18n();
   const ultimoAsistente = [...mensajes].reverse().find((m) => m.rol === "assistant")?.id;
@@ -70,6 +83,8 @@ export default function MensajesAsistente({
                 key={`${m.id}-${i}`}
                 tarjeta={tarjeta}
                 onAccion={!usuario && m.id === ultimoAsistente ? onAccion : undefined}
+                modo={modo}
+                onVerReserva={onVerReserva}
               />
             ))}
             {detalle && (
