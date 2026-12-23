@@ -287,7 +287,8 @@
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
 }
 .opcion:hover:not(:disabled) { border-color: var(--accent); background: var(--row-hover); }
-.opcion:disabled { cursor: default; }
+/* Atenuada como los chips: en las respuestas viejas no se puede pulsar y debe notarse. */
+.opcion:disabled { cursor: default; opacity: .8; }
 .opcionTexto { display: flex; flex-direction: column; min-width: 0; }
 .opcionTexto b { font-size: 13px; }
 .opcionTexto span { font-size: 12px; color: var(--as-mudo); }
