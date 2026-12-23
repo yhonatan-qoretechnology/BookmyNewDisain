@@ -573,6 +573,14 @@
 .cliente svg { width: 15px; height: 15px; flex: none; color: var(--teal-700); }
 .clienteTexto, .datoTexto { min-width: 0; overflow-wrap: anywhere; }
 
+/* Un contacto enmascarado va entero (TextoConContactos): a 390 px la
+   línea se cortaba entre «…» y «201», o tras un guion del dominio.
+   inline-block y no nowrap: si no cabe en lo que queda de la línea,
+   baja entero a la siguiente; solo uno más ancho que toda la línea (un
+   dominio muy largo a 320 px) se parte por dentro, en vez de salirse
+   de la burbuja o la tarjeta. */
+.contacto { display: inline-block; max-width: 100%; }
+
 /* «Aún no ha reservado contigo», debajo del nombre y el contacto:
    forma (punto) y color, con texto que se lea en los dos temas. Dos
    clases, para ganar a «.opcionTexto span». */

@@ -37,6 +37,7 @@ import type { ApiClienteEnTarjeta, ApiTarjetaNegocio } from "@/api/types";
 import { useI18n } from "@/i18n";
 import Icon from "@/components/ui/Icon";
 import { sePuedeCambiar, textoDeCita, textoDeCliente, textoDeVisitas, type AccionTarjeta, type ModoTarjetas } from "./acciones";
+import TextoConContactos from "./TextoConContactos";
 import styles from "./asistente.module.css";
 
 export type EnviarAccion = (texto: string, accion?: AccionTarjeta) => void;
@@ -62,7 +63,8 @@ function Estrellas({ valor }: { valor: number | null }) {
 }
 
 /** Para quién es la cita, o de quién era: «Para Ana López · …678». El
-    contacto llega enmascarado del backend. */
+    contacto llega enmascarado del backend y va entero, sin partirse
+    entre «…» y «678» (TextoConContactos). */
 function Cliente({ cliente, prefijo }: { cliente: ApiClienteEnTarjeta; prefijo?: string }) {
   return (
     <p className={styles.cliente}>
@@ -70,7 +72,12 @@ function Cliente({ cliente, prefijo }: { cliente: ApiClienteEnTarjeta; prefijo?:
       <span className={styles.clienteTexto}>
         {prefijo && `${prefijo} `}
         <b>{cliente.nombre}</b>
-        {cliente.contacto && <span className={styles.mudo}> · {cliente.contacto}</span>}
+        {cliente.contacto && (
+          <span className={styles.mudo}>
+            {" · "}
+            <TextoConContactos texto={cliente.contacto} />
+          </span>
+        )}
       </span>
     </p>
   );
@@ -470,7 +477,11 @@ export default function TarjetaAsistente({
                   >
                     <span className={styles.opcionTexto}>
                       <b>{c.nombre}</b>
-                      {detalle && <span>{detalle}</span>}
+                      {detalle && (
+                        <span>
+                          <TextoConContactos texto={detalle} />
+                        </span>
+                      )}
                       {/* No es de la cartera: salió buscando su correo o su teléfono completos */}
                       {c.deFuera && <span className={styles.insignia}>{t("asistenteNegocio.deFuera")}</span>}
                     </span>

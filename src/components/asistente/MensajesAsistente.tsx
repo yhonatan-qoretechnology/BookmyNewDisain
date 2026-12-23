@@ -15,6 +15,7 @@
 import type { ApiConversacionAsistenteDetalle, ApiMensajeVisibleNegocio } from "@/api/types";
 import { useI18n } from "@/i18n";
 import TarjetaAsistente, { type EnviarAccion } from "./TarjetaAsistente";
+import TextoConContactos from "./TextoConContactos";
 import type { ModoTarjetas } from "./acciones";
 import styles from "./asistente.module.css";
 
@@ -75,7 +76,7 @@ export default function MensajesAsistente({
                   m.error ? styles.burbujaError : "",
                 ].filter(Boolean).join(" ")}
               >
-                {m.texto}
+                <TextoConContactos texto={m.texto} />
               </div>
             )}
             {m.tarjetas.map((tarjeta, i) => (

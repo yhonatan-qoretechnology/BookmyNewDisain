@@ -8,6 +8,8 @@
      abre (ReservaPopup) no lo es.
    · El chat y las tarjetas usan las reglas probadas aparte
      (controlesChat.ts, acciones.ts, saludoAyuda.ts).
+   · Los contactos enmascarados de las burbujas y las tarjetas van
+     enteros (TextoConContactos, con contactos.ts).
      node --test src/components/asistente/pruebas/
      node --test src/components/asistente/pruebas/marcado.test.mjs
 ============================================================ */
@@ -25,6 +27,7 @@ const leer = (fichero) =>
     .replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 const chat = leer("components/asistente/ChatAsistente.tsx");
 const tarjeta = leer("components/asistente/TarjetaAsistente.tsx");
+const mensajes = leer("components/asistente/MensajesAsistente.tsx");
 const ayuda = leer("components/layout/Chatbot.tsx");
 
 /* La etiqueta de apertura de JSX que lleva `marca`, con sus atributos.
@@ -98,5 +101,22 @@ describe("el chat y las tarjetas usan las reglas probadas aparte", () => {
   test("la ayuda del panel no enseña su saludo en la página del asistente y, al retirarlo, lo da por visto", () => {
     assert.match(ayuda, /state === "TOOLTIP" && conSaludo && \(/);
     assert.match(ayuda, /return retirarSaludo\(/);
+  });
+});
+
+describe("los contactos enmascarados van enteros («…201», no «…» y «201» en dos líneas)", () => {
+  test("el texto de cada burbuja, con TextoConContactos", () => {
+    assert.match(mensajes, /<TextoConContactos texto=\{m\.texto\} \/>/);
+    assert.doesNotMatch(mensajes, />\s*\{m\.texto\}\s*</);
+  });
+
+  test("el contacto del cliente de cada cita y el de la lista de clientes, también", () => {
+    assert.match(tarjeta, /<TextoConContactos texto=\{cliente\.contacto\} \/>/);
+    assert.match(tarjeta, /<TextoConContactos texto=\{detalle\} \/>/);
+  });
+
+  test("cada contacto, un inline-block que no pasa del ancho de su línea: baja entero y no se sale", () => {
+    const css = readFileSync(SRC + "components/asistente/asistente.module.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(css, /\.contacto \{ display: inline-block; max-width: 100%; \}/);
   });
 });

@@ -26,6 +26,7 @@ import { SkTable } from "@/components/ui/Skeleton";
 import Toolbar, { SearchBox, FilterGroup, FilterSelect } from "@/components/ui/Toolbar";
 import Modal, { ModalTitle, ModalActions } from "@/components/ui/Modal";
 import MensajesAsistente from "@/components/asistente/MensajesAsistente";
+import TextoConContactos from "@/components/asistente/TextoConContactos";
 import { textoDeError } from "@/components/asistente/errores";
 import chatStyles from "@/components/asistente/asistente.module.css";
 import {
@@ -221,8 +222,13 @@ export default function Conversaciones({ conv, diasRetencion }: { conv: Conversa
                 <td className={styles.ultimo}>
                   {c.ultimo?.error ? (
                     <Badge kind="cancelado" style={{ whiteSpace: "normal" }}>{t("asistente.errorModelo")}</Badge>
+                  ) : c.ultimo?.texto != null ? (
+                    /* En una línea con su «…» (en móvil, entero); cada contacto enmascarado, sin partir */
+                    <span className={styles.ultimoTexto}>
+                      <TextoConContactos texto={c.ultimo.texto} />
+                    </span>
                   ) : (
-                    c.ultimo?.texto ?? "—"
+                    "—"
                   )}
                 </td>
                 <td>{c.turnos}</td>

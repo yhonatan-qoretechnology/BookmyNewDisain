@@ -372,10 +372,15 @@ button.botonSuave { color: var(--as-mudo); }
 .plan svg { width: 13px; height: 13px; flex: none; color: var(--as-mudo); }
 .planCon svg { color: var(--amber); fill: var(--amber); }
 
-/* Una cifra con su detalle debajo (mensajes, gasto) */
+/* Una cifra con su detalle debajo (mensajes, gasto). Si la columna se
+   estrecha (a 1024 px), el gasto baja en un espacio: «5.176.226 /
+   tokens», «menos de / 0,01 US$». */
 .celdaCifra { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.celdaCifra b { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.celdaCifra .mudo { white-space: nowrap; }
+.celdaCifra b { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Las cuentas de mensajes, una debajo de otra y cada una entera
+   («42 conversaciones», nunca «42 / conversaciones»). En una sola línea
+   con «·», la columna no se estrechaba a menos de 200 px. */
+.junto { white-space: nowrap; }
 
 /* Lo que hizo el asistente en el panel: solo lo que pasó */
 .chips {
@@ -398,8 +403,10 @@ button.botonSuave { color: var(--as-mudo); }
 }
 
 /* El interruptor de la fila: la palabra al lado (no solo el color) y,
-   debajo, la nota sin Pro o por qué no se guardó. */
-.celdaInterruptor { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 150px; }
+   debajo, la nota sin Pro o por qué no se guardó. Sin ancho mínimo: la
+   columna mide lo que el interruptor y su palabra, y la nota ocupa las
+   líneas que haga falta. */
+.celdaInterruptor { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .interruptorFila { display: inline-flex; align-items: center; gap: 4px; }
 .estadoSwitch { font-size: 12.5px; font-weight: 700; color: var(--navy-900); }
 .pista { max-width: 220px; font-size: 11.5px; line-height: 1.4; color: var(--as-mudo); }
@@ -420,13 +427,19 @@ button.botonSuave { color: var(--as-mudo); }
    columna no se estrecha por debajo de cada trozo. Un trozo que no quepa
    ni solo en la línea sí se parte, para no salirse. */
 .usuario .email { overflow-wrap: break-word; }
-.celdaNombre { max-width: 200px; overflow-wrap: anywhere; }
-.ultimo {
-  max-width: 340px;
+/* Como en «Uso por negocio» (.celdaNegocio): break-word y no anywhere,
+   para que una columna estrecha no parta «Technology» en «Technolo / gy». */
+.celdaNombre { max-width: 200px; overflow-wrap: break-word; }
+/* El último mensaje, en una línea con su «…» (line-clamp) y hasta
+   340 px. Con white-space: nowrap la columna no bajaba de 340 px y la
+   tabla no cabía a 1024; así se estrecha cuando falta sitio. */
+.ultimo { max-width: 340px; color: var(--as-mudo); }
+.ultimoTexto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--as-mudo);
+  overflow-wrap: anywhere;
 }
 
 /* En móvil cada fila es una tarjeta, con el título de la columna a la
@@ -436,9 +449,40 @@ button.botonSuave { color: var(--as-mudo); }
 @media (max-width: 720px) {
   .usuario, .celdaNegocio, .celdaCifra, .celdaInterruptor { align-items: flex-end; text-align: right; }
   .celdaNegocio, .celdaNombre { max-width: none; }
+  /* Aquí el nombre va suelto en la celda: una palabra que no quepa en
+     la tarjeta se parte en vez de salirse */
+  .celdaNombre { overflow-wrap: anywhere; }
   .chips { justify-content: flex-end; }
-  .ultimo { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+  .ultimo { max-width: none; }
+  .ultimoTexto { display: block; -webkit-line-clamp: none; overflow: visible; }
 }
+
+/* Entre 721 y 1200 px las dos tablas caben en su caja (a 1024 mide
+   860 px) sin desplazarlas de lado: antes «Uso por negocio» medía 1106
+   y «Conversaciones», 941, y se cortaban «Encendido» y «Ver».
+   · Celdas con 10 px a cada lado en vez de 14. `table` sube la
+     especificidad: DataTable.module.css se carga después.
+   · «Conversaciones» de cada negocio, solo con su icono: el nombre lo
+     dan aria-label y title.
+   Lo demás lo hacen las celdas que se estrechan: el último mensaje
+   (.ultimoTexto), las cuentas de mensajes (.junto) y el interruptor. */
+@media (min-width: 721px) and (max-width: 1200px) {
+  .tabla table thead th, .tabla table tbody td { padding-left: 10px; padding-right: 10px; }
+  .tabla table thead th:first-child { padding-left: 14px; }
+  .tabla table thead th:last-child { padding-right: 14px; }
+  button.botonConversaciones { padding-left: 8px; padding-right: 8px; }
+  .textoBoton { display: none; }
+}
+/* Solo con el icono, también 44 px de ancho al tocar (MASTER) */
+@media (min-width: 721px) and (max-width: 1200px) and (hover: none) {
+  button.botonConversaciones { min-width: 44px; }
+}
+
+/* El botón de ayuda del panel (fijo abajo a la derecha, 58 px a 24 px
+   del borde) tapaba la última fila y la paginación de la última tabla:
+   con este hueco, al final de la página quedan por encima de él. Como
+   .chatPagina en el chat del negocio. */
+.pagina > :last-child { margin-bottom: 64px; }
 
 /* Aviso sin filas por un filtro (búsqueda, canal o negocio) o por una
    página que se quedó vacía: el porqué y, debajo, su botón («Limpiar

@@ -201,9 +201,9 @@ export default function UsoPorNegocio({
                 <td>
                   <div className={styles.celdaCifra}>
                     <b>{numero.format(f.mensajes)}</b>
-                    <span className={styles.mudo}>
-                      {cuenta(f.conversaciones, "asistente.nConversaciones")} · {cuenta(f.usuarios, "asistente.nUsuarios")}
-                    </span>
+                    {/* Una cuenta debajo de otra, cada una entera */}
+                    <span className={`${styles.mudo} ${styles.junto}`}>{cuenta(f.conversaciones, "asistente.nConversaciones")}</span>
+                    <span className={`${styles.mudo} ${styles.junto}`}>{cuenta(f.usuarios, "asistente.nUsuarios")}</span>
                   </div>
                 </td>
                 <td>
@@ -246,15 +246,19 @@ export default function UsoPorNegocio({
                   </div>
                 </td>
                 <td>
+                  {/* Entre 721 y 1200 px, solo el icono (asistente-bookmy.module.css):
+                      el nombre lo dan aria-label y, al pasar el ratón, title */}
                   {f.ultimoUso && (
                     <Button
                       size="sm"
                       variant="ghost"
-                      className={styles.botonSuave}
+                      className={`${styles.botonSuave} ${styles.botonConversaciones}`}
                       onClick={() => onVerConversaciones({ id: f.empresaId, nombre: f.nombre })}
                       aria-label={t("asistente.verConversacionesDe", { n: f.nombre })}
+                      title={t("asistente.verConversacionesDe", { n: f.nombre })}
                     >
-                      <Icon name="chat" /> {t("asistente.verConversaciones")}
+                      <Icon name="chat" />
+                      <span className={styles.textoBoton}>{t("asistente.verConversaciones")}</span>
                     </Button>
                   )}
                 </td>
