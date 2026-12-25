@@ -23,6 +23,7 @@ const ICONO: Record<string, IconName> = {
   stock: "box",
   comunicacion: "message",
   nomina: "wallet",
+  asistente: "chat",
 };
 
 /** Ventajas de Pro, en el orden en el que mejor se venden. */

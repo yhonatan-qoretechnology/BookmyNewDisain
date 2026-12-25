@@ -8,6 +8,10 @@ import { EP } from "./endpoints";
 import { cabecerasRecaptcha } from "@/lib/recaptcha";
 import type {
   ApiCicloPro, ApiMembresiaMia, ApiMembresiasAdmin, ApiPreciosMembresia, ApiSedesPlan,
+  ApiAccionAsistente, ApiConfigAsistente, ApiConversacionActualAsistente, ApiConversacionAsistenteDetalle,
+  ApiConversacionesAsistente, ApiEstadoAsistente, ApiRespuestaAsistente, ApiResumenAsistente, ConfigAsistenteDto,
+  ApiAccionNegocio, ApiCanalAsistente, ApiConversacionNegocio, ApiEstadoNegocio, ApiFilaNegocioAdmin, ApiNegociosAdmin,
+  ApiRespuestaChatNegocio, NegocioAsistenteDto,
   ApiCuponCliente, ApiProgramaReferidosCliente, ApiReferidoClienteFicha, ApiReferidosClientes, ApiTipoDescuento, ApiValidacionCupon,
   ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiPlantillaMensaje, ApiVistaPreviaFiltro, ApiWhatsappEstado, CampanaClienteDto, ConectarWhatsappDto, CriteriosFiltro, PlantillaMensajeDto,
   ApiAccesosPage, ApiAccesosResumen,
@@ -1159,6 +1163,58 @@ export const DocumentosApi = {
 
   /** El archivo, como blob. */
   archivo: (id: number) => http.download(EP.documentoArchivo(id)),
+};
+
+/* ── Asistente Bookmy ───────────────────────────────────────────
+   El chatbot de la app y su control. Desde el panel, el superadmin lo
+   configura y ve su uso (app y panel de los negocios, también por
+   negocio) y las conversaciones. Ya no hay modo prueba: estado,
+   conversacion, nueva y chat son las de la app (solo CLIENT). */
+export const AsistenteApi = {
+  estado: () => http.get<ApiEstadoAsistente>(EP.asistenteEstado),
+  conversacion: () => http.get<ApiConversacionActualAsistente>(EP.asistenteConversacion),
+  nueva: () => http.post<{ ok: boolean }>(EP.asistenteConversacionNueva, {}),
+  chat: (texto: string, conversacionId?: string | null, accion?: ApiAccionAsistente) =>
+    http.post<ApiRespuestaAsistente>(EP.asistenteChat, {
+      texto,
+      ...(conversacionId ? { conversacionId } : {}),
+      ...(accion ? { accion } : {}),
+    }),
+  config: () => http.get<ApiConfigAsistente>(EP.asistenteAdminConfig),
+  guardarConfig: (dto: ConfigAsistenteDto) => http.put<ApiConfigAsistente>(EP.asistenteAdminConfig, dto),
+  resumen: (dias = 7) => http.get<ApiResumenAsistente>(EP.asistenteAdminResumen + qs({ dias })),
+  /** empresaId: solo las de ese negocio (canal NEGOCIO). */
+  conversaciones: (p: { pagina?: number; limite?: number; canal?: ApiCanalAsistente | ""; q?: string; empresaId?: number }) =>
+    http.get<ApiConversacionesAsistente>(EP.asistenteAdminConversaciones + qs(p)),
+  conversacionDetalle: (id: string) => http.get<ApiConversacionAsistenteDetalle>(EP.asistenteAdminConversacion(id)),
+  /** Uso por negocio en los últimos `dias`: todas las empresas, con o
+      sin uso. `q` busca por nombre. */
+  negocios: (p: { dias?: number; q?: string; pagina?: number; limite?: number } = {}) =>
+    http.get<ApiNegociosAdmin>(EP.asistenteAdminNegocios + qs(p)),
+  /** Enciende o apaga el asistente de un negocio. Devuelve su fila. */
+  guardarNegocio: (empresaId: number, dto: NegocioAsistenteDto) =>
+    http.put<ApiFilaNegocioAdmin>(EP.asistenteAdminNegocio(empresaId), dto),
+};
+
+/* ── Asistente Bookmy del negocio ───────────────────────────────
+   El chat del panel para el dueño y el administrador de sede, con
+   Pro o Platino: reserva, cancela y mueve citas y da de alta clientes
+   de verdad, siempre tras una confirmación. El negocio y la sede los
+   pone el backend con la sesión. Mismas cuatro llamadas que las de la
+   app (estado, conversacion, nueva, chat), para que un mismo chat
+   pueda usar una u otra. */
+export const AsistenteNegocioApi = {
+  /** Siempre 200 para estos roles: `motivo` dice por qué no está disponible. */
+  estado: () => http.get<ApiEstadoNegocio>(EP.asistenteNegocioEstado),
+  conversacion: () => http.get<ApiConversacionNegocio>(EP.asistenteNegocioConversacion),
+  /** Devuelve la conversación nueva, vacía. */
+  nueva: () => http.post<ApiConversacionNegocio>(EP.asistenteNegocioConversacionNueva, {}),
+  chat: (texto: string, conversacionId?: string | null, accion?: ApiAccionNegocio) =>
+    http.post<ApiRespuestaChatNegocio>(EP.asistenteNegocioChat, {
+      texto,
+      ...(conversacionId ? { conversacionId } : {}),
+      ...(accion ? { accion } : {}),
+    }),
 };
 
 /* ── Qore: tiendas online (Amazon, eBay) ───────────────────

@@ -1,0 +1,654 @@
+/* ============================================================
+   Asistente Bookmy — los chats (el del negocio, ChatAsistente, y
+   el de prueba de antes, ChatPrueba) y las transcripciones
+   Todo cuelga de los tokens del panel: claro, oscuro y el color
+   de marca que elija cada negocio salen solos.
+============================================================ */
+
+/* Texto con 4.5:1 en claro y en oscuro (MASTER, «Reglas de interfaz»).
+   Sale de los tokens, nada a pelo:
+   · --as-mudo: --slate-500 da 4.3:1 sobre blanco. Con un 20 % del texto
+     principal llega a 5.5:1 (en oscuro se aclara: 7.5:1).
+   · --as-rojo: --red da 3.76:1 sobre blanco. Mezclado con el texto
+     principal pasa de 5.5:1 en los dos temas. */
+.chat, .transcripcion {
+  --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+}
+
+/* ── Marco del chat ─────────────────────────────────────────── */
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 620px;
+  max-height: calc(100vh - 160px);
+  min-height: 460px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+/* Cabecera: avatar · nombre (y debajo el estado y «Modo prueba») · ↻.
+   La píldora va con el estado y no en la fila del nombre: a 375 px no
+   cabían los tres y el nombre quedaba debajo de la píldora. */
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--teal-400), var(--teal-600) 70%);
+  box-shadow: 0 0 0 4px var(--teal-50);
+}
+.identidad { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.identidad b { display: block; font-size: 14px; color: var(--navy-900); overflow-wrap: anywhere; }
+.lineaEstado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--as-mudo);
+}
+.estado svg { width: 13px; height: 13px; flex: none; }
+/* Cada situación con su forma y su color, no solo el color:
+   en línea = punto verde lleno; apagado = aro ámbar;
+   sin proveedor = llave roja; solo clientes = aro gris. */
+.punto {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.estadoApagado .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--amber); }
+.estadoSoloClientes .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--slate-500); }
+.estadoSinProveedor { color: var(--as-rojo); font-weight: 700; }
+.pildoraPrueba {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--teal-700);
+  background: var(--teal-50);
+  border-radius: var(--radius-pill);
+  padding: 4px 10px;
+}
+/* «Te quedan 53 mensajes hoy»: texto pequeño y gris, detrás de la
+   píldora. Si no cabe en la línea, baja a la siguiente. A 375 px la
+   columna mide ~141 px y no cabe entero: sin `balance` se partía en
+   «Te quedan 53 mensajes» y «hoy» solo debajo; con él, dos líneas
+   parejas («Te quedan 53» / «mensajes hoy»). */
+.restantes { min-width: 0; font-size: 12px; color: var(--as-mudo); text-wrap: balance; }
+
+/* ── Mensajes ───────────────────────────────────────────────── */
+.mensajes {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 16px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) { .mensajes { scroll-behavior: auto; } }
+
+.fila { display: flex; flex-direction: column; gap: 8px; max-width: 86%; }
+.filaUsuario { align-self: flex-end; align-items: flex-end; }
+.filaAsistente { align-self: flex-start; align-items: flex-start; }
+
+.burbuja {
+  padding: 10px 14px;
+  border-radius: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+/* Lleno de marca con texto que se lea en los dos temas: verde profundo
+   con blanco en claro; verde neón con casi negro en oscuro. */
+.burbujaUsuario, .botonPrincipal, .enviar {
+  background: var(--teal-700);
+  color: #fff;
+}
+:global([data-theme="dark"]) .burbujaUsuario,
+:global([data-theme="dark"]) .botonPrincipal,
+:global([data-theme="dark"]) .enviar {
+  background: var(--teal-500);
+  color: #06120d;
+}
+.burbujaUsuario { border-bottom-right-radius: 6px; }
+.burbujaAsistente {
+  background: var(--surface);
+  color: var(--navy-900);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: 6px;
+}
+.burbujaError { border-color: color-mix(in oklab, var(--amber) 55%, var(--border)); }
+
+.escribiendo {
+  display: inline-flex;
+  gap: 4px;
+  padding: 14px 16px;
+}
+.escribiendo span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--slate-300);
+  animation: salto 1.1s var(--ease) infinite;
+}
+.escribiendo span:nth-child(2) { animation-delay: .15s; }
+.escribiendo span:nth-child(3) { animation-delay: .3s; }
+@keyframes salto {
+  0%, 60%, 100% { transform: translateY(0); opacity: .5; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
+
+/* El aviso «no se pudo comprobar» del chat de prueba, que se queda
+   mientras dure. Texto pequeño en un recuadro de trazos, no una
+   burbuja: no es una respuesta del asistente. */
+.sinComprobar {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed color-mix(in oklab, var(--amber) 55%, var(--border));
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--as-mudo);
+  overflow-wrap: anywhere;
+}
+
+/* Puede llevar lo que buscó el usuario (buscar «…»). Una palabra larga
+   sin espacios, como un enlace pegado, se parte igual que en las
+   burbujas, en vez de sacar la línea de la transcripción. */
+.herramientas {
+  font-size: 11.5px;
+  color: var(--as-mudo);
+  padding-left: 4px;
+  overflow-wrap: anywhere;
+}
+
+/* ── Arranque ───────────────────────────────────────────────── */
+.sugerencias { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Barra de escribir ──────────────────────────────────────── */
+.barra {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.barra textarea {
+  flex: 1;
+  resize: none;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 11px 16px;
+  border-radius: 22px;
+  border: 1.5px solid var(--border);
+  background: var(--input-bg);
+  color: var(--navy-900);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  outline: none;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.barra textarea:focus { border-color: var(--accent); box-shadow: var(--ring); }
+.enviar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.enviar:disabled { opacity: .45; cursor: not-allowed; }
+.enviar svg { width: 18px; height: 18px; }
+
+/* ── Tarjetas ───────────────────────────────────────────────── */
+.tarjeta {
+  width: 100%;
+  min-width: 240px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--navy-900);
+}
+.tarjetaResumen { border-color: color-mix(in oklab, var(--accent) 40%, var(--border)); }
+.tarjetaOk { border-color: color-mix(in oklab, var(--green) 55%, var(--border)); }
+/* Lo buscado («Opciones para «…»») o el nombre de un negocio pueden
+   traer una palabra larga sin espacios, como un enlace pegado: se parte
+   donde haga falta en vez de sacar la tarjeta de la transcripción o del
+   chat. Con texto normal, el título queda igual. */
+.tarjetaTitulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tarjetaTitulo svg, .dato svg, .etiqueta svg { width: 15px; height: 15px; flex: none; }
+.tarjetaOk .tarjetaTitulo svg { color: var(--green); }
+.capital { display: inline-block; }
+.capital::first-letter { text-transform: uppercase; }
+.mudo { color: var(--as-mudo); font-weight: 400; }
+.dato { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--as-mudo); font-size: 12.5px; }
+
+.etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal-700);
+}
+
+.lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+.opcion {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.opcion:hover:not(:disabled) { border-color: var(--accent); background: var(--row-hover); }
+/* Atenuada como los chips: en las respuestas viejas no se puede pulsar y debe notarse. */
+.opcion:disabled { cursor: default; opacity: .8; }
+.opcionTexto { display: flex; flex-direction: column; min-width: 0; }
+.opcionTexto b { font-size: 13px; }
+.opcionTexto span { font-size: 12px; color: var(--as-mudo); }
+.opcionPrecio { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.opcionPrecio span { font-size: 11.5px; color: var(--as-mudo); }
+.valoracion {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+.valoracion svg { width: 12px; height: 12px; color: var(--amber); fill: currentColor; }
+/* Junto al nombre de la sede: el nombre se parte, la valoración no se
+   encoge (★ 4,9 siempre entero). */
+.tarjetaTitulo .valoracion { flex: none; }
+
+/* Fondo de marca mezclado con la superficie y no --teal-50: con la
+   marca QORE en oscuro, --teal-50 es un lila claro y el texto claro
+   encima no se leía (1:1). */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: 44px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
+  color: var(--navy-900);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+.chip b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.chip span { font-size: 11.5px; color: var(--as-mudo); }
+.chip:hover:not(:disabled) { border-color: var(--accent); }
+.chip:disabled { cursor: default; opacity: .8; }
+
+.sugerencia {
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: var(--surface);
+  color: var(--navy-900);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sugerencia:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+/* Mientras se empieza una conversación nueva no se manda nada */
+.sugerencia:disabled { opacity: .5; cursor: not-allowed; }
+
+.extra { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+
+.lineas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lineas li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.carta li { grid-template-columns: 1fr auto auto; }
+.hora { font-weight: 700; color: var(--teal-700); }
+
+.total {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.total b { font-size: 15px; }
+
+/* Aviso de prueba: forma (punto) y color, con texto legible */
+.notaPrueba {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+.notaPrueba::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+.aviso {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: var(--navy-900);
+  background: color-mix(in oklab, var(--amber) 14%, transparent);
+}
+
+.cita {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.cita:last-child { border-bottom: none; }
+
+/* Botones dentro de las tarjetas: píldoras de 44 px de alto */
+.botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.botonPrincipal, .botonSecundario, .botonPeligro, .botonMini, .botonMiniNeutro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: opacity var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.botonPrincipal svg { width: 15px; height: 15px; }
+.botonSecundario { background: transparent; color: var(--navy-900); border-color: var(--border); }
+.botonSecundario:hover { border-color: var(--slate-300); }
+/* Rojo oscurecido: el blanco sobre --red se quedaba en 3.76:1; así, 5.2:1.
+   #101a24 a pelo, como pide MASTER para un oscuro que no cambie con el tema. */
+.botonPeligro { background: color-mix(in srgb, var(--red) 80%, #101a24); color: #fff; }
+.botonMini { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--as-rojo); border-color: color-mix(in oklab, var(--red) 40%, var(--border)); }
+/* «Mover» en la agenda del negocio: como «Cancelar», pero sin rojo */
+.botonMiniNeutro { min-height: 32px; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--navy-900); border-color: var(--border); }
+.botonMiniNeutro:hover { border-color: var(--slate-300); }
+.botonSecundario svg { width: 15px; height: 15px; }
+.botonPrincipal:hover, .botonPeligro:hover { opacity: .9; }
+
+.accion { display: flex; flex-direction: column; gap: 4px; }
+.botonFalso {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px dashed color-mix(in oklab, var(--accent) 55%, var(--border));
+  color: var(--teal-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+.botonFalso svg { width: 14px; height: 14px; transform: rotate(-90deg); }
+
+/* Texto de marca en oscuro: con QORE, --teal-700 es un violeta oscuro
+   y sobre el fondo oscuro se quedaba en 2.7:1. Aclarado, pasa de 5:1. */
+:global([data-theme="dark"]) .etiqueta,
+:global([data-theme="dark"]) .hora,
+:global([data-theme="dark"]) .botonFalso,
+:global([data-theme="dark"]) .cliente svg {
+  color: color-mix(in srgb, var(--teal-700) 60%, var(--navy-900));
+}
+
+/* Foco visible en todo lo que se pulsa */
+.opcion:focus-visible, .chip:focus-visible, .sugerencia:focus-visible, .enviar:focus-visible,
+.botonPrincipal:focus-visible, .botonSecundario:focus-visible, .botonPeligro:focus-visible, .botonMini:focus-visible,
+.botonMiniNeutro:focus-visible, .nueva:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* La lista de mensajes recoge el foco del botón que manda algo (ver
+   enviar en ChatAsistente y en ChatPrueba), y se llega a ella con Tab
+   para desplazarla. Su anillo va por dentro: .chat corta lo que
+   sobresale. */
+.chat .mensajes:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Área táctil de 44 px en pantallas táctiles (MASTER). El ↻ de la
+   cabecera del chat de prueba es un IconButton, que en táctil se queda
+   en 40 px. */
+@media (hover: none) {
+  .botonMini, .botonMiniNeutro, .sugerencia, .nueva { min-height: 44px; }
+  .cabecera .reiniciar { width: 44px; height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .chat { height: 560px; border-radius: var(--r-lg); }
+  .cabecera { gap: 10px; padding: 12px; }
+  .fila { max-width: 94%; }
+  .tarjeta { min-width: 0; }
+}
+
+/* ── Chat del negocio (ChatAsistente) ───────────────────────── */
+/* Ocupa el alto de la ventana, quitando la barra de arriba y el título
+   de la pantalla. Debajo deja sitio al botón de ayuda del panel (fijo
+   abajo a la derecha, 58 px a 24 px del borde): si no, tapaba el botón
+   de enviar. Primero 100vh, para los navegadores sin dvh. Va después
+   de las reglas de .chat: estas ganan también en el móvil. */
+.chatPagina {
+  height: calc(100vh - 270px);
+  height: calc(100dvh - 270px);
+  min-height: 420px;
+  max-height: none;
+  margin-bottom: 64px;
+  box-shadow: var(--shadow-soft), var(--highlight);
+}
+/* Líneas que se lean bien también en una pantalla ancha */
+.chatPagina .fila { max-width: min(86%, 760px); }
+
+/* Cabecera: el nombre del asistente y, debajo, con qué negocio (y
+   sede) trabaja; luego «En línea» y los mensajes que quedan hoy. */
+.nombre {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--navy-900);
+  overflow-wrap: anywhere;
+}
+.contexto { font-size: 12.5px; color: var(--as-mudo); overflow-wrap: anywhere; }
+
+/* «Nueva conversación»: píldora con su texto; en el móvil, solo el + */
+.nueva {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--navy-900);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+.nueva svg { width: 15px; height: 15px; flex: none; }
+.nueva:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+.nueva:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Mientras llega la conversación guardada: una burbuja vacía. Dos
+   clases, para ganar al redondeo del hueso (Skeleton). */
+.chat .cargando { max-width: 100%; border-radius: 18px 18px 18px 6px; }
+/* Solo para el lector de pantalla */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Tarjetas del negocio ───────────────────────────────────── */
+/* Para quién es la cita, o de quién era: icono, nombre y, en gris, el
+   contacto (llega enmascarado). */
+.cliente {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--navy-900);
+}
+.cliente svg { width: 15px; height: 15px; flex: none; color: var(--teal-700); }
+.clienteTexto, .datoTexto { min-width: 0; overflow-wrap: anywhere; }
+
+/* Un contacto enmascarado va entero (TextoConContactos): a 390 px la
+   línea se cortaba entre «…» y «201», o tras un guion del dominio.
+   inline-block y no nowrap: si no cabe en lo que queda de la línea,
+   baja entero a la siguiente; solo uno más ancho que toda la línea (un
+   dominio muy largo a 320 px) se parte por dentro, en vez de salirse
+   de la burbuja o la tarjeta. */
+.contacto { display: inline-block; max-width: 100%; }
+
+/* «Aún no ha reservado contigo», debajo del nombre y el contacto:
+   forma (punto) y color, con texto que se lea en los dos temas. Dos
+   clases, para ganar a «.opcionTexto span». */
+.opcionTexto .insignia {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklab, var(--amber) 14%, transparent);
+  color: var(--navy-900);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.insignia::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+/* Una cita de la agenda: lo que dice a la izquierda y «Mover» y
+   «Cancelar» a la derecha; si no caben, los botones bajan debajo. */
+.citaNegocio { flex-wrap: wrap; }
+.citaNegocio .opcionTexto { flex: 1 1 200px; gap: 1px; }
+.botonesCita { flex: none; display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+
+/* Antes y después de mover una cita, cada uno con su nombre */
+.cambio {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.cambio dt { font-weight: 700; color: var(--as-mudo); }
+.cambio dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.antes { color: var(--as-mudo); }
+.despues { font-weight: 700; color: var(--navy-900); }
+
+/* Lo que avisa el alta de un cliente, o lo que pasó al darlo de alta */
+.notaAlta { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--as-mudo); }
+
+@media (max-width: 860px) {
+  .chatPagina {
+    height: calc(100vh - 236px);
+    height: calc(100dvh - 236px);
+    margin-bottom: 60px;
+  }
+}
+@media (max-width: 600px) {
+  .chatPagina .fila { max-width: 94%; }
+  .nueva { width: 44px; height: 44px; padding: 0; }
+  .nuevaTexto { display: none; }
+}
+
+/* ── Transcripción (modal) ──────────────────────────────────── */
+.transcripcion {
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+  padding: 4px 2px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.metaMensaje { font-size: 11px; color: var(--as-mudo); }

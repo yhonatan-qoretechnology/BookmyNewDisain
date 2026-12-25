@@ -55,6 +55,9 @@ export const ROUTES = {
   planPagar: "/plan/pagar",
   /** Control de membresías (superadmin) */
   membresias: "/membresias",
+  /** Asistente Bookmy. Dueño y admin de sede (Pro): el chat del negocio.
+      Superadmin: su control (uso, configuración y conversaciones). */
+  asistente: "/asistente-bookmy",
   /** Ayuda / Documentación — el botón del menú lateral, para todos los roles */
   ayuda: "/ayuda",
   /** Contabilidad (Bookmy Platino): portada con las secciones del módulo */
@@ -115,6 +118,9 @@ const PERSONAL_CON_NOMINA: NavItem = {
 /** Lo que añade Bookmy CRM Pro (contratado o durante la prueba). */
 const ADMIN_ITEMS_PRO: NavItem[] = [
   ...ADMIN_ITEMS_FREE.slice(0, 7).map((it) => conSegmentos(it.id === "personal" ? PERSONAL_CON_NOMINA : it)),
+  /* El chat que reserva, cancela y mueve citas por el dueño o el admin
+     de sede. En el raíl va en «Día a día», junto a Reservas (reparto.ts). */
+  { id: "asistente", label: "Asistente Bookmy", href: ROUTES.asistente, icon: "chat" },
   {
     id: "facturacion",
     label: "Facturación",
@@ -155,6 +161,7 @@ export const RUTAS_DE_PAGO: readonly string[] = [
   ROUTES.automatizaciones,
   ROUTES.nomina,
   ROUTES.segmentos,
+  ROUTES.asistente,
 ];
 
 /** Nombre del módulo de pago al que pertenece una ruta, si es de pago. */
@@ -172,6 +179,7 @@ export function moduloDePago(pathname: string): string | null {
       [ROUTES.automatizaciones]: "campanas",
       [ROUTES.nomina]: "nomina",
       [ROUTES.segmentos]: "campanas",
+      [ROUTES.asistente]: "asistente",
     }[ruta] ?? null
   );
 }
@@ -263,6 +271,7 @@ export const NAV_BY_ROLE: Record<string, NavItem[]> = {
     { id: "membresias", label: "Membresías", href: ROUTES.membresias, icon: "crown" },
     { id: "referidos", label: "Referidos", href: ROUTES.referidos, icon: "tag" },
     { id: "automatizaciones", label: "Automatizaciones", href: ROUTES.automatizaciones, icon: "bot" },
+    { id: "asistente", label: "Asistente Bookmy", href: ROUTES.asistente, icon: "chat" },
     { id: "configuracion", label: "Configuración", href: ROUTES.configuracion, icon: "settings" },
     { id: "logout", label: "Cerrar sesión", href: ROUTES.login, icon: "logOut" },
   ],

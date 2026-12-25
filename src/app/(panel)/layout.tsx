@@ -51,6 +51,7 @@ const PAGE_KEY: Record<string, string> = {
   [ROUTES.liquidaciones]: "liquidaciones",
   [ROUTES.referidos]: "referidos",
   [ROUTES.automatizaciones]: "automatizaciones",
+  [ROUTES.asistente]: "asistente",
   [ROUTES.ayuda]: "ayuda",
   [ROUTES.contabilidad]: "contabilidad",
   [ROUTES.contabilidadDocumentos]: "contabilidadDocumentos",

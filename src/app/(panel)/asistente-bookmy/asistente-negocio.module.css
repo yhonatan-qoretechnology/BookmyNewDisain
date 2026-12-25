@@ -1,0 +1,124 @@
+/* ============================================================
+   Asistente Bookmy del negocio (dueño y admin de sede)
+   ------------------------------------------------------------
+   El chat va con sus propios estilos (components/asistente/
+   asistente.module.css). Aquí queda lo de alrededor:
+   · .pagina y .aviso…: el porqué cuando no está disponible, o el
+     fallo al cargar (AsistenteNegocio.tsx).
+   · .esqueleto…: el botón «Nueva conversación» del esqueleto
+     (EsqueletoNegocio.tsx).
+   De .cabecera a .nota son de la vista provisional de antes del
+   chat: ya no se usan.
+============================================================ */
+
+/* Texto con 4.5:1 en claro y en oscuro (MASTER, «Reglas de interfaz»),
+   como en el resto del asistente: --slate-500 da 4.3:1 sobre blanco y,
+   con un 20 % del texto principal, pasa de 5.5:1. Se declara en .pagina,
+   que envuelve la pantalla sin pintar caja. */
+.pagina {
+  display: contents;
+  --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  /* --red da 3.76:1 sobre blanco; con el texto principal pasa de 5.5:1
+     en los dos temas (como en el chat) */
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+}
+
+/* Cabecera: avatar · nombre y, debajo, «En línea» y los mensajes que
+   quedan hoy. Si no cabe en una línea, baja a la siguiente. */
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed var(--border);
+}
+.avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--teal-400), var(--teal-600) 70%);
+  box-shadow: 0 0 0 4px var(--teal-50);
+}
+.identidad { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.identidad b { font-size: 15px; color: var(--navy-900); overflow-wrap: anywhere; }
+.lineaEstado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--as-mudo);
+}
+/* En línea = punto verde lleno: forma y color, no solo color */
+.enLinea { display: inline-flex; align-items: center; gap: 6px; }
+.punto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+
+.cuerpo { display: flex; flex-direction: column; gap: 14px; padding-top: 16px; }
+.agenda { font-size: 13px; line-height: 1.5; color: var(--as-mudo); overflow-wrap: anywhere; }
+.saludo {
+  align-self: flex-start;
+  max-width: 86%;
+  padding: 10px 14px;
+  border-radius: 18px 18px 18px 6px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--navy-900);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.ejemplos { display: flex; flex-direction: column; gap: 8px; }
+.ejemplos p { font-size: 12.5px; font-weight: 700; color: var(--navy-900); }
+.ejemplos ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+/* Solo ejemplos, no botones: todavía no se puede escribir */
+.ejemplos li {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--navy-900);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.nota { font-size: 12.5px; line-height: 1.5; color: var(--as-mudo); }
+
+/* No disponible, o no se pudo cargar: icono, título, el porqué y, si
+   toca, «Reintentar». */
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 12px 24px;
+  text-align: center;
+}
+.aviso > svg { width: 40px; height: 40px; color: var(--as-mudo); }
+.avisoTitulo { font-size: 16px; font-weight: 800; color: var(--navy-900); letter-spacing: -.01em; }
+.avisoTexto { max-width: 56ch; font-size: 13.5px; line-height: 1.55; color: var(--as-mudo); }
+/* «Volver a comprobar» falló: debajo del porqué, con un icono y en rojo
+   legible (forma y color, no solo color) */
+.falloAlComprobar {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 56ch;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  color: var(--as-rojo);
+}
+.falloAlComprobar svg { width: 16px; height: 16px; flex: none; margin-top: 1px; }
+.aviso button { margin-top: 6px; }
+
+/* Esqueleto: «Nueva conversación» como en el chat, una píldora con
+   texto y, a 600 px o menos, solo el + (un círculo de 44 px). Con la
+   clase de la cabecera delante, para ganar al display del hueso. */
+.esqueletoCabecera .nuevaMovil { display: none; }
+@media (max-width: 600px) {
+  .esqueletoCabecera .nuevaAncha { display: none; }
+  .esqueletoCabecera .nuevaMovil { display: block; }
+}

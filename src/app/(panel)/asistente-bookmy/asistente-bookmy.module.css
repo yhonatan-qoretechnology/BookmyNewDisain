@@ -1,0 +1,536 @@
+/* ============================================================
+   Asistente Bookmy (superadmin): el control
+   ------------------------------------------------------------
+   Uso de la IA (app y panel), configuración, uso por negocio y
+   conversaciones. Lo usan ControlAsistente.tsx, Esqueleto.tsx y
+   los componentes de control/.
+============================================================ */
+
+/* ── Colores de texto de la página: 4.5:1 en claro y en oscuro ──
+   Se declaran una sola vez: en .pagina, que envuelve la página sin
+   pintar caja (display: contents), y en .modal, porque el modal se
+   pinta fuera, en un portal.
+   · --as-mudo: --slate-500 da 4.3:1 sobre blanco; con un 20 % del
+     texto principal pasa de 5.5:1 (igual que en el chat,
+     components/asistente/asistente.module.css).
+   · --as-rojo: --red da 3.76:1; mezclado con el texto, más de 5.5:1.
+   · --as-acento: la marca para texto. --teal-600 da 3.45:1 con
+     BookMy en claro y --teal-500, 4.4:1 con QORE en oscuro. */
+.pagina, .modal {
+  display: contents;
+  --as-mudo: color-mix(in srgb, var(--slate-500) 80%, var(--navy-900));
+  --as-rojo: color-mix(in srgb, var(--red) 75%, var(--navy-900));
+  --as-acento: var(--teal-700);
+}
+:global([data-theme="dark"]) .pagina,
+:global([data-theme="dark"]) .modal {
+  --as-acento: color-mix(in srgb, var(--teal-500) 75%, var(--navy-900));
+}
+
+/* Título de la transcripción, «Conversación con <nombre o correo>»: un
+   correo largo y sin guiones no cabía a 375 px, y la caja del modal, que
+   no se desplaza de lado, lo cortaba. Se parte donde haga falta. */
+.modal h3 { overflow-wrap: anywhere; }
+/* Debajo, el canal y el negocio de la conversación */
+.modalSub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--as-mudo);
+  overflow-wrap: anywhere;
+}
+
+/* Componentes compartidos de esta página que pintan su gris con
+   --slate-500 o --slate-300 (4.3:1 y 2.1:1 sobre blanco): en las dos
+   tablas, la cabecera, la paginación, el buscador y la pista del
+   interruptor apagado. Aquí dentro toman el gris de la página; las
+   demás pantallas no cambian.
+   Va en contenedores de DENTRO de .pagina: si el mismo elemento
+   declarara también --as-mudo (que sale de --slate-500), sería un
+   ciclo y los dos colores se perderían. */
+.tabla { --slate-500: var(--as-mudo); --slate-300: var(--as-mudo); }
+
+/* Subtítulos de PanelHead (ver Sub en control/Avisos.tsx) */
+.sub { color: var(--as-acento); }
+
+/* Botones «ghost» (Button): su gris es --slate-500, 4.3:1 sobre
+   blanco. `button.` gana a .ghost; al pasar por encima y en oscuro
+   sigue mandando Button, que ahí ya cumple. */
+button.botonSuave { color: var(--as-mudo); }
+
+/* Entre bloque y bloque de la página */
+.seccion { margin-top: 20px; }
+
+/* La paginación mide 32 px: en pantallas táctiles, 44 (MASTER). */
+@media (hover: none) {
+  .tabla nav button { min-width: 44px; height: 44px; }
+}
+
+/* Con cinco páginas o más, los botones de la paginación no caben en una
+   fila a 375 px: siete de 44 px ya miden más de 330, y allí la fila
+   tiene unos 240. Se salía de su caja y el móvil ensanchaba la página
+   entera para que cupiera, también el modal de la transcripción, que
+   dejaba «Cerrar» fuera de la pantalla. Aquí los botones pasan a otra
+   fila: la caja de los controles nunca es más ancha que la tabla. */
+.tabla nav > div {
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 8px;
+  max-width: 100%;
+}
+
+/* Si el texto de ayuda del buscador no cabe (un móvil estrecho), acaba
+   en «…» en vez de cortarse a media letra. */
+.tabla input { text-overflow: ellipsis; }
+
+/* El título de Conversaciones, al bajar hasta él desde «Uso por
+   negocio»: que no quede debajo de la barra de arriba (fija). */
+.ancla { scroll-margin-top: calc(var(--topbar-h) + 48px); }
+
+/* ── Uso de la IA: la app y el panel, lado a lado ─────────────
+   Las dos tarjetas tienen las mismas filas en el mismo orden, para
+   compararlas de un vistazo. Bajo 900 px, una debajo de otra. */
+.uso { display: flex; flex-direction: column; min-width: 0; }
+.usoRejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 900px) { .usoRejilla { grid-template-columns: minmax(0, 1fr); } }
+.tarjetaUso { min-width: 0; }
+
+.usoCabecera { display: flex; align-items: center; gap: 14px; padding-bottom: 8px; }
+.usoCabeceraTexto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.usoTitulo { font-size: 18px; font-weight: 800; color: var(--navy-900); letter-spacing: -.02em; }
+/* El icono en squircle, como las cifras del resto del panel (StatCard):
+   el volumen sale de la clase global .squircle y el halo, de --accent. */
+.usoIcono {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.usoIcono svg { width: 20px; height: 20px; }
+.usoIconoApp { background: var(--grad-teal); --accent: var(--teal-600); }
+.usoIconoNegocio { background: var(--grad-blue); --accent: var(--blue); }
+
+/* Cada fila: qué es (con su icono) y la cifra; debajo, el detalle */
+.cifrasUso { margin: 0; }
+.cifra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 12px 0;
+  border-top: 1px dashed var(--border);
+}
+.cifra:last-child { padding-bottom: 0; }
+.cifra dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-700);
+}
+.cifra dt svg { width: 16px; height: 16px; flex: none; color: var(--as-acento); }
+.cifra dd { margin: 0; }
+.cifraValor {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--navy-900);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.cifraDetalle {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--as-mudo);
+}
+.usoSinDatos {
+  padding: 12px 0 0;
+  border-top: 1px dashed var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--as-mudo);
+}
+
+/* Hoy en toda la plataforma frente al tope diario: el texto dice las
+   cifras; la barra solo las dibuja. Cerca del tope se pone ámbar y,
+   al llegar, roja, siempre con su palabra al lado (no solo color). */
+.hoy {
+  --hoy-color: var(--teal-500);
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(160px, 1fr);
+  align-items: center;
+  gap: 10px 24px;
+  padding: 14px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-sm);
+}
+@media (max-width: 720px) { .hoy { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; } }
+.hoyTexto { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.hoyTitulo { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--navy-700); }
+.hoyTitulo svg { width: 16px; height: 16px; flex: none; color: var(--as-acento); align-self: center; }
+.hoyCifra { font-size: 13px; color: var(--as-mudo); }
+.hoyCifra b { font-size: 18px; font-weight: 800; color: var(--navy-900); font-variant-numeric: tabular-nums; }
+.hoyDetalle { font-size: 12px; color: var(--as-mudo); }
+.hoyDetalle b { font-weight: 700; color: var(--navy-900); }
+.hoyLleno .hoyDetalle b { color: var(--as-rojo); }
+.hoyBarra {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+}
+.hoyBarra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--hoy-color);
+  transition: width var(--t-slow) var(--ease);
+}
+.hoyAlto { --hoy-color: var(--amber); }
+.hoyLleno { --hoy-color: var(--red); }
+@media (prefers-reduced-motion: reduce) { .hoyBarra > span { transition: none; } }
+
+/* ── Configuración ──────────────────────────────────────────── */
+
+/* Los dos interruptores generales (app y panel), lado a lado. La pista
+   del interruptor apagado sube a --as-mudo, como en las tablas: con
+   --slate-300 se queda en 2:1 sobre blanco. */
+.interruptores {
+  --slate-300: var(--as-mudo);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  border-bottom: 1px dashed var(--border);
+}
+.filaSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 0;
+  padding: 4px 0 14px;
+}
+@media (max-width: 900px) {
+  .interruptores { grid-template-columns: minmax(0, 1fr); }
+  .filaSwitch + .filaSwitch { border-top: 1px dashed var(--border); padding-top: 14px; }
+}
+.switchTexto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.switchTexto b { font-size: 13.5px; color: var(--navy-900); }
+.switchTexto span { font-size: 12px; line-height: 1.45; color: var(--as-mudo); }
+/* El interruptor mide 44×24: la etiqueta que lo envuelve da los 44×44
+   de toque (al pulsarla, se pulsa la casilla de dentro). */
+.zonaSwitch {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+/* Mientras se guarda: se ve en pausa y un segundo toque no hace nada.
+   La casilla no se desactiva para que el teclado no pierda el foco. */
+.zonaSwitch[aria-busy="true"] { opacity: .6; cursor: progress; }
+.zonaSwitch[aria-busy="true"] input { cursor: progress; }
+
+/* Estado del proveedor de IA: color y forma (icono), no solo color */
+.proveedor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 4px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  font-size: 12.5px;
+  color: var(--navy-900);
+}
+.proveedor svg { width: 16px; height: 16px; flex: none; }
+/* Un modelo largo y sin espacios (hasta 80 caracteres) no se sale */
+.proveedor span { min-width: 0; overflow-wrap: anywhere; }
+/* Marca mezclada con la superficie y no --teal-50: con QORE en oscuro,
+   --teal-50 es un lila claro y el texto claro encima no se leía. */
+.proveedorOk { background: color-mix(in oklab, var(--accent) 12%, var(--surface)); }
+.proveedorOk svg { color: var(--accent); }
+.proveedorMal { background: color-mix(in oklab, var(--amber) 14%, transparent); }
+.proveedorMal svg { color: var(--amber); }
+
+/* El formulario a dos columnas: lo que dice en la app | topes y modelo.
+   Bajo 1100 px, una debajo de otra. */
+.configRejilla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  align-items: start;
+  margin-top: 14px;
+}
+@media (max-width: 1100px) { .configRejilla { grid-template-columns: minmax(0, 1fr); } }
+
+.formulario { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 0; padding: 0; margin: 0; }
+.campo label, .campo legend {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy-700);
+  padding: 0;
+  margin-bottom: 0;
+}
+:global([data-theme="dark"]) .campo label,
+:global([data-theme="dark"]) .campo legend { color: var(--slate-500); }
+.campo input, .campo textarea {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.45;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--navy-900);
+  resize: vertical;
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+.campo input:focus, .campo textarea:focus {
+  border-color: var(--teal-500);
+  box-shadow: 0 0 0 3px rgba(var(--marca-glow), .12);
+}
+/* Campo que no vale: borde rojo y, debajo, el porqué (color y texto) */
+.campo input[aria-invalid="true"], .campo textarea[aria-invalid="true"] { border-color: var(--as-rojo); }
+.campo input[aria-invalid="true"]:focus, .campo textarea[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 18%, transparent);
+}
+.ayuda { font-size: 11.5px; line-height: 1.45; color: var(--as-mudo); }
+.error { font-size: 12px; line-height: 1.45; font-weight: 600; color: var(--as-rojo); }
+
+.dosColumnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* Los cuatro números, de dos en dos: cada campo ocupa tres filas
+   (etiqueta, casilla y error) y las comparte con su vecino (subgrid).
+   Así las casillas quedan a la misma altura aunque una etiqueta ocupe
+   dos líneas o un campo enseñe su error. Dentro de cada campo, 6 px
+   (como en .campo); entre las dos parejas, 16. */
+.limites { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.limites .campo { grid-row: span 3; display: grid; grid-template-rows: subgrid; row-gap: 6px; }
+.limites .campo label { align-self: end; }
+@media (max-width: 720px) {
+  .dosColumnas, .limites { grid-template-columns: minmax(0, 1fr); }
+  .limites { gap: 14px; }
+  .limites .campo { grid-row: auto; display: flex; }
+}
+
+.subtitulo {
+  margin: 6px 0 -4px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--as-mudo);
+}
+
+.filaGuardar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; }
+
+/* ── Uso por negocio ────────────────────────────────────────── */
+.celdaNegocio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  max-width: 240px;
+  /* break-word y no anywhere: así la columna no se estrecha por debajo de
+     la palabra más larga y «Technology» no se parte en «Technolog / y». */
+  overflow-wrap: break-word;
+}
+/* El plan, como en Empresas: corona y nombre. Con Pro o Platino la
+   corona se colorea; el nombre lo dice igual (no solo color). */
+.plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  background: var(--hover-surface);
+  color: var(--navy-900);
+}
+.plan svg { width: 13px; height: 13px; flex: none; color: var(--as-mudo); }
+.planCon svg { color: var(--amber); fill: var(--amber); }
+
+/* Una cifra con su detalle debajo (mensajes, gasto). Si la columna se
+   estrecha (a 1024 px), el gasto baja en un espacio: «5.176.226 /
+   tokens», «menos de / 0,01 US$». */
+.celdaCifra { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.celdaCifra b { font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Las cuentas de mensajes, una debajo de otra y cada una entera
+   («42 conversaciones», nunca «42 / conversaciones»). En una sola línea
+   con «·», la columna no se estrechaba a menos de 200 px. */
+.junto { white-space: nowrap; }
+
+/* Lo que hizo el asistente en el panel: solo lo que pasó */
+.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  max-width: 250px;
+}
+.chips li {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--hover-surface);
+  color: var(--navy-900);
+}
+
+/* El interruptor de la fila: la palabra al lado (no solo el color) y,
+   debajo, la nota sin Pro o por qué no se guardó. Sin ancho mínimo: la
+   columna mide lo que el interruptor y su palabra, y la nota ocupa las
+   líneas que haga falta. */
+.celdaInterruptor { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.interruptorFila { display: inline-flex; align-items: center; gap: 4px; }
+.estadoSwitch { font-size: 12.5px; font-weight: 700; color: var(--navy-900); }
+.pista { max-width: 220px; font-size: 11.5px; line-height: 1.4; color: var(--as-mudo); }
+.errorFila { max-width: 220px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--as-rojo); overflow-wrap: anywhere; }
+
+/* ── Conversaciones ─────────────────────────────────────────── */
+.mudo { font-size: 12px; color: var(--as-mudo); }
+.usuario {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* El correo no se parte por cualquier letra («…@bookmy.te» / «st»): solo
+   delante de la «@» (el <wbr> de Email, en Conversaciones.tsx). Así la
+   columna no se estrecha por debajo de cada trozo. Un trozo que no quepa
+   ni solo en la línea sí se parte, para no salirse. */
+.usuario .email { overflow-wrap: break-word; }
+/* Como en «Uso por negocio» (.celdaNegocio): break-word y no anywhere,
+   para que una columna estrecha no parta «Technology» en «Technolo / gy». */
+.celdaNombre { max-width: 200px; overflow-wrap: break-word; }
+/* El último mensaje, en una línea con su «…» (line-clamp) y hasta
+   340 px. Con white-space: nowrap la columna no bajaba de 340 px y la
+   tabla no cabía a 1024; así se estrecha cuando falta sitio. */
+.ultimo { max-width: 340px; color: var(--as-mudo); }
+.ultimoTexto {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* En móvil cada fila es una tarjeta, con el título de la columna a la
+   izquierda y el valor a la derecha: lo de varias líneas se alinea a
+   la derecha. El texto del último mensaje ya no se corta con «…»; una
+   palabra larga, como un enlace pegado, se parte en vez de salirse. */
+@media (max-width: 720px) {
+  .usuario, .celdaNegocio, .celdaCifra, .celdaInterruptor { align-items: flex-end; text-align: right; }
+  .celdaNegocio, .celdaNombre { max-width: none; }
+  /* Aquí el nombre va suelto en la celda: una palabra que no quepa en
+     la tarjeta se parte en vez de salirse */
+  .celdaNombre { overflow-wrap: anywhere; }
+  .chips { justify-content: flex-end; }
+  .ultimo { max-width: none; }
+  .ultimoTexto { display: block; -webkit-line-clamp: none; overflow: visible; }
+}
+
+/* Entre 721 y 1200 px las dos tablas caben en su caja (a 1024 mide
+   860 px) sin desplazarlas de lado: antes «Uso por negocio» medía 1106
+   y «Conversaciones», 941, y se cortaban «Encendido» y «Ver».
+   · Celdas con 10 px a cada lado en vez de 14. `table` sube la
+     especificidad: DataTable.module.css se carga después.
+   · «Conversaciones» de cada negocio, solo con su icono: el nombre lo
+     dan aria-label y title.
+   Lo demás lo hacen las celdas que se estrechan: el último mensaje
+   (.ultimoTexto), las cuentas de mensajes (.junto) y el interruptor. */
+@media (min-width: 721px) and (max-width: 1200px) {
+  .tabla table thead th, .tabla table tbody td { padding-left: 10px; padding-right: 10px; }
+  .tabla table thead th:first-child { padding-left: 14px; }
+  .tabla table thead th:last-child { padding-right: 14px; }
+  button.botonConversaciones { padding-left: 8px; padding-right: 8px; }
+  .textoBoton { display: none; }
+}
+/* Solo con el icono, también 44 px de ancho al tocar (MASTER) */
+@media (min-width: 721px) and (max-width: 1200px) and (hover: none) {
+  button.botonConversaciones { min-width: 44px; }
+}
+
+/* El botón de ayuda del panel (fijo abajo a la derecha, 58 px a 24 px
+   del borde) tapaba la última fila y la paginación de la última tabla:
+   con este hueco, al final de la página quedan por encima de él. Como
+   .chatPagina en el chat del negocio. */
+.pagina > :last-child { margin-bottom: 64px; }
+
+/* Aviso sin filas por un filtro (búsqueda, canal o negocio) o por una
+   página que se quedó vacía: el porqué y, debajo, su botón («Limpiar
+   filtros», «Limpiar búsqueda» o «Ir a la primera página»), centrados
+   como el estado vacío. */
+.sinCoincidencias {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 40px;
+}
+/* Lo buscado puede ser una palabra larga sin espacios */
+.sinCoincidencias p { overflow-wrap: anywhere; }
+
+/* ── Si el API falla ────────────────────────────────────────── */
+/* Sin la configuración no hay página: se explica qué pasa y se ofrece
+   reintentar (antes la pantalla se quedaba en blanco). */
+.fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 12px 24px;
+  text-align: center;
+}
+.fallo > svg { width: 40px; height: 40px; color: var(--as-mudo); }
+.falloTitulo { font-size: 16px; font-weight: 800; color: var(--navy-900); letter-spacing: -.01em; }
+.falloTexto { max-width: 56ch; font-size: 13.5px; line-height: 1.55; color: var(--as-mudo); }
+.fallo button { margin-top: 6px; }
+
+/* Falla una parte (cifras, uso por negocio o conversaciones): aviso en
+   su sitio, con «Reintentar». Texto principal y un icono rojo: color y
+   forma. */
+.avisoFallo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--navy-900);
+  background: color-mix(in srgb, var(--red) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--red) 30%, var(--border));
+}
+.avisoFallo > span { display: inline-flex; align-items: center; gap: 8px; }
+/* Solo el icono del aviso; el del botón «Reintentar» queda como está */
+.avisoFallo > span > svg { width: 16px; height: 16px; flex: none; color: var(--as-rojo); }
