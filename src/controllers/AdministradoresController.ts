@@ -145,12 +145,15 @@ export const AdministradoresController = {
     lastName: string;
     telefono: string;
     activo: boolean;
+    /** Solo admins de sede: moverlo a otra sede de su empresa */
+    sedeId?: string;
   } & DatosAdminExtra): Promise<void> {
     const form = new FormData();
     form.append("firstName", input.firstName.trim());
     form.append("lastName", input.lastName.trim());
     form.append("phone", input.telefono.trim());
     form.append("state", input.activo ? "enabled" : "disabled");
+    if (input.sedeId) form.append("sedeId", input.sedeId);
     anadirExtra(form, input);
     await AdminApi.update(userId, form);
   },

@@ -9,7 +9,7 @@
      la suya y la sede es obligatoria; el backend acota el listado y
      rechaza lo que no sea de su empresa.
 ============================================================ */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ROUTES } from "@/constants";
 import type { Administrador, Negocio, Sede } from "@/models";
@@ -50,6 +50,7 @@ export default function AdministradoresPage() {
   }, [session, permitido, router]);
 
   const [search, setSearch] = useState("");
+  const sedePedida = useRef(false);
 
   /* Empresas y sus sedes (se reutilizan para resolver nombres en la
      tabla Y para poblar los selects del alta). El dueño solo tiene la
@@ -84,6 +85,25 @@ export default function AdministradoresPage() {
       .filter((a) => (a.nombre + a.email + a.negocioName + a.sedeName).toLowerCase().includes(q));
   }, [admins, search, esSuper]);
 
+  /* Bookmy Central: agrupados por empresa (A→Z); dentro, el dueño primero
+     y luego los de sede por nombre de sede. El dueño de un negocio solo ve
+     el suyo, así que para él no hay grupos. */
+  const grupos = useMemo(() => {
+    const porEmpresa = new Map<string, typeof lista>();
+    for (const a of lista) {
+      const clave = a.negocioName && a.negocioName !== "—" ? a.negocioName : "";
+      porEmpresa.set(clave, [...(porEmpresa.get(clave) ?? []), a]);
+    }
+    return [...porEmpresa.entries()]
+      .sort(([x], [y]) => (!x ? 1 : !y ? -1 : x.localeCompare(y, "es")))
+      .map(([empresa, filas]) => ({
+        empresa,
+        filas: [...filas].sort((p, q) =>
+          p.rol !== q.rol ? (p.rol === "owner" ? -1 : 1) : (p.sedeName || "").localeCompare(q.sedeName || "", "es") || p.nombre.localeCompare(q.nombre, "es")
+        ),
+      }));
+  }, [lista]);
+
   /* ── Alta de administrador ──────────────────────────────── */
   const [modalOpen, setModalOpen] = useState(false);
   const [empresaId, setEmpresaId] = useState("");
@@ -100,10 +120,28 @@ export default function AdministradoresPage() {
 
   /* ── Edición ────────────────────────────────────────────── */
   const [editando, setEditando] = useState<Administrador | null>(null);
+  /* Sede del administrador de sede (se puede mover a otra de su empresa) */
+  const [sedeEdit, setSedeEdit] = useState("");
   const [activo, setActivo] = useState(true);
   const [guardando, setGuardando] = useState(false);
 
   const sedesDisponibles = sedesPorEmpresa.get(empresaId) || [];
+
+  /* Desde Sedes → «Agregar administrador»: /administradores?sede=ID abre
+     el alta con la empresa y la sede ya elegidas (una sola vez, cuando ya
+     están cargadas las sedes). */
+  useEffect(() => {
+    if (sedePedida.current || sedesPorEmpresa.size === 0) return;
+    const pedida = new URLSearchParams(window.location.search).get("sede");
+    if (!pedida) return;
+    const empresa = [...sedesPorEmpresa.entries()].find(([, ss]) => ss.some((x) => x.id === pedida));
+    if (!empresa) return;
+    sedePedida.current = true;
+    setEmpresaId(empresa[0]);
+    setSedeId(pedida);
+    setModalOpen(true);
+    router.replace(ROUTES.administradores);
+  }, [sedesPorEmpresa, router]);
 
   if (session && !permitido) return null;
 
@@ -160,6 +198,7 @@ export default function AdministradoresPage() {
     setLastName(a.lastName);
     setTelefono(a.telefono === "—" ? "" : a.telefono);
     setActivo(a.activo);
+    setSedeEdit(a.sedeId || "");
     setGenero(""); setNacimiento(""); setFoto(null);
     /* Género y nacimiento no vienen en el listado */
     void AdministradoresController.detalle(a.id).then((d) => {
@@ -178,6 +217,7 @@ export default function AdministradoresPage() {
     try {
       await AdministradoresController.actualizar(editando.id, {
         firstName, lastName, telefono, activo, genero, nacimiento, foto,
+        sedeId: editando.rol === "admin" && sedeEdit && sedeEdit !== editando.sedeId ? sedeEdit : undefined,
       });
       await reload();
       toast(t("administradores.updated"), "success");
@@ -278,7 +318,17 @@ export default function AdministradoresPage() {
             t("administradores.colName"), t("administradores.colEmail"), t("administradores.colRole"),
             t("administradores.colCompany"), t("administradores.colBranch"), t("common.state"), t("common.actions"),
           ]}>
-            {lista.map((a) => (
+            {(esSuper ? grupos : [{ empresa: null as string | null, filas: lista }]).flatMap(({ empresa, filas }) => [
+              ...(empresa !== null ? [
+                <tr key={`g-${empresa || "sin"}`} className={styles.grupo}>
+                  <td colSpan={7} data-label="" className={styles.grupoCelda}>
+                    <Icon name="building" />
+                    <b>{empresa || t("administradores.sinEmpresa")}</b>
+                    <span>{t("administradores.nAdmins", { n: filas.length })}</span>
+                  </td>
+                </tr>,
+              ] : []),
+              ...filas.map((a) => (
               <tr key={a.id}>
                 <td><PersonRow name={a.nombre} photo={a.foto} bold /></td>
                 <td>{a.email}</td>
@@ -299,7 +349,8 @@ export default function AdministradoresPage() {
                   </div>
                 </td>
               </tr>
-            ))}
+              )),
+            ])}
           </DataTable>
         )}
       </Panel>
@@ -370,6 +421,14 @@ export default function AdministradoresPage() {
             <ModalText>
               {editando.email} · {editando.sedeName || editando.negocioName}
             </ModalText>
+            {editando.rol === "admin" && editando.negocioId && (sedesPorEmpresa.get(editando.negocioId) || []).length > 0 && (
+              <Field label={t("administradores.branch")} htmlFor="ed-sede">
+                <select id="ed-sede" value={sedeEdit} onChange={(e) => setSedeEdit(e.target.value)}>
+                  {!sedeEdit && <option value="">{t("administradores.branchElige")}</option>}
+                  {(sedesPorEmpresa.get(editando.negocioId) || []).map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                </select>
+              </Field>
+            )}
             {camposPersonales("ed")}
             <label className={styles.check}>
               <input type="checkbox" checked={activo} onChange={(e) => setActivo(e.target.checked)} />

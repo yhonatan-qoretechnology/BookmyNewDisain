@@ -55,10 +55,18 @@ export const ComunicacionController = {
     const list = await ChatApi.contacts(Number(session.id)).catch(() => []);
     return (list || []).map((c) => {
       const u = c.users_chat_contact_contact_user_idTousers;
+      const p = u.AdminProfile;
+      const persona =
+        `${p?.firstName ?? ""} ${p?.lastName ?? ""}`.trim() || u.UserData?.name || u.email.split("@")[0];
+      /* Chat entre sedes: el canal se llama como la sede (o la empresa, si
+         es el dueño) y debajo va la persona a cargo. */
+      const lugar = p?.sede?.nombre || (u.role === "COMPANY_ADMIN" ? p?.empresa?.nombre : "") || "";
       return {
         id: String(u.id),
-        nombre: u.email.split("@")[0],
-        sub: u.email,
+        nombre: lugar || persona,
+        sub: lugar ? persona : u.email,
+        encargado: lugar ? persona : undefined,
+        fotoPerfil: u.fotoPerfil || p?.photoUrl || null,
         /* El backend dice quién tiene ahora el chat abierto */
         online: !!(c as { online?: boolean }).online,
         unread: 0,

@@ -540,7 +540,12 @@ export default function ComunicacionPage() {
               ) : (presencia[Number(canal.id)] ?? canal.online) ? (
                 <span className={`${styles.comSub} ${styles.enLinea}`}>{t("comunicacion.enLinea")}</span>
               ) : (
-                <span className={styles.comSub}>{canal.sub}</span>
+                <span className={styles.comSub}>
+                  {canal.encargado ? t("comunicacion.aCargo", { nombre: canal.encargado }) : canal.sub}
+                </span>
+              )}
+              {canal.encargado && (escribiendo[Number(canal.id)] || (presencia[Number(canal.id)] ?? canal.online)) && (
+                <span className={styles.comSub}>{t("comunicacion.aCargo", { nombre: canal.encargado })}</span>
               )}
             </span>
             {/* Descarga del histórico — solo para el dueño del negocio */}

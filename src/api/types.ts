@@ -807,6 +807,16 @@ export interface ApiChatContact {
     email: string;
     role: ApiRole;
     fotoPerfil?: string | null;
+    UserData?: { name?: string | null } | null;
+    /** Sede/empresa que lleva y su nombre (admins y empleados) */
+    AdminProfile?: {
+      firstName?: string | null;
+      lastName?: string | null;
+      phone?: string | null;
+      photoUrl?: string | null;
+      sede?: { id: number; nombre: string } | null;
+      empresa?: { id: number; nombre: string } | null;
+    } | null;
   };
 }
 
@@ -1243,6 +1253,8 @@ export interface ApiInsumo {
   publicadoWeb?: boolean;
   subcategoria?: string | null;
   marca?: string | null;
+  /** SKU en Amazon / eBay */
+  sku?: string | null;
   etiqueta?: ApiEtiquetaInsumo | null;
   /** Texto corto de la tarjeta (hasta 500 caracteres) */
   descripcion?: string | null;
@@ -1319,6 +1331,8 @@ export interface FichaWebInsumoDto {
   publicadoWeb?: boolean;
   subcategoria?: string | null;
   marca?: string | null;
+  /** SKU en Amazon / eBay */
+  sku?: string | null;
   etiqueta?: ApiEtiquetaInsumo | null;
   descripcion?: string | null;
   descripcionLarga?: string | null;
@@ -1654,6 +1668,51 @@ export interface ApiCampanaCliente {
   createdAt: string;
 }
 
+export type ApiProveedorWhatsapp = "TWILIO" | "META";
+
+/** WhatsApp propio del negocio (sin credenciales: nunca salen del backend) */
+export interface ApiWhatsappEstado {
+  conectado: boolean;
+  proveedor: ApiProveedorWhatsapp | null;
+  numero: string | null;
+  verificadaEn: string | null;
+  /** Sin número propio, ¿salen las campañas por el número de Bookmy? */
+  respaldoBookmy: boolean;
+}
+
+export interface ConectarWhatsappDto {
+  empresaId?: number;
+  proveedor: ApiProveedorWhatsapp;
+  numero?: string;
+  twilioAccountSid?: string;
+  twilioAuthToken?: string;
+  metaPhoneNumberId?: string;
+  metaAccessToken?: string;
+}
+
+/** Plantilla de mensaje guardada por el negocio para sus campañas */
+export interface ApiPlantillaMensaje {
+  id: number;
+  empresaId: number;
+  nombre: string;
+  canal: ApiCanalCampana;
+  asunto: string | null;
+  mensaje: string;
+  /** Hasta 2 imágenes como data URL (máx. 100 KB cada una) */
+  imagenes: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlantillaMensajeDto {
+  empresaId?: number;
+  nombre: string;
+  canal: ApiCanalCampana;
+  asunto?: string;
+  mensaje: string;
+  imagenes?: string[];
+}
+
 export interface ApiOpcionesMarketing {
   ciudades: string[];
   totalClientes: number;
@@ -1713,6 +1772,8 @@ export interface ApiMembresiaMia {
   estado: ApiEstadoPlan;
   contratadoManual: boolean;
   proHasta: string | null;
+  /** Inicio del periodo Pro en curso; null si no se sabe (meses regalados) */
+  proDesde?: string | null;
   diasRestantes: number | null;
   porVencer: boolean;
   ciclo: ApiCicloPro | null;
@@ -2377,4 +2438,50 @@ export interface ApiRespuestaChatNegocio {
 export interface ApiAccionNegocio {
   tipo: "elegir_hueco" | "elegir_cliente" | "confirmar" | "cancelar_cita" | "mover_cita";
   ref: string;
+}
+
+/* ── Qore: tiendas online (Amazon, eBay) ─────────────────── */
+export type ApiPlataformaMarketplace = "AMAZON" | "EBAY";
+
+/** Cuenta conectada (GET /stock/marketplaces). Nunca trae credenciales. */
+export interface ApiCuentaMarketplace {
+  id: number;
+  plataforma: ApiPlataformaMarketplace;
+  alias: string;
+  vendedorId: string;
+  mercado: string;
+  activa: boolean;
+  ultimaSincronizacion: string | null;
+  ultimoResultado: string | null;
+  ultimoOk: boolean | null;
+  createdAt: string;
+}
+
+export interface ApiMarketplaces {
+  cuentas: ApiCuentaMarketplace[];
+  productosConSku: number;
+  productosSinSku: number;
+}
+
+export interface CrearCuentaMarketplaceDto {
+  plataforma: ApiPlataformaMarketplace;
+  alias: string;
+  vendedorId: string;
+  mercado: string;
+  clientId: string;
+  clientSecret: string;
+  refreshToken: string;
+  empresaId?: number;
+}
+
+export interface ApiSyncMarketplaces {
+  productos: number;
+  resultados: {
+    cuentaId: number;
+    alias: string;
+    ok: boolean;
+    enviados: number;
+    fallidos: { sku: string; error: string }[];
+    error?: string;
+  }[];
 }

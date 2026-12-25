@@ -26,6 +26,7 @@ import { useSession } from "@/context/SessionContext";
 import { useUi } from "@/context/UiContext";
 import { useI18n } from "@/i18n";
 import InsumoModal from "@/components/stock/InsumoModal";
+import TiendasOnline from "@/components/stock/TiendasOnline";
 import Panel from "@/components/ui/Panel";
 import Toolbar, { SearchBox, ToolbarActions } from "@/components/ui/Toolbar";
 import Tabs from "@/components/ui/Tabs";
@@ -402,6 +403,8 @@ export default function StockPage() {
             </>
           ),
         },
+        /* Qore: Amazon / eBay. Solo dueño y superadmin conectan cuentas. */
+        { id: "tiendas", label: t("stock.tabTiendas") },
       ]
     : [
         { id: "mi-stock", label: t("stock.tabMiStock", { sede: session?.sedeName || "—" }) },
@@ -420,6 +423,8 @@ export default function StockPage() {
   return (
     <>
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
+
+      {tab === "tiendas" && esGlobal && <TiendasOnline />}
 
       {/* ══ Catálogo global de insumos (superadmin / dueño) ══ */}
       {tab === "catalogo" && (

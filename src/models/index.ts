@@ -402,6 +402,8 @@ export interface Insumo {
   publicadoWeb: boolean;
   subcategoria: string;
   marca: string;
+  /** SKU en Amazon / eBay: sin él no se sincroniza su stock */
+  sku: string;
   etiqueta: EtiquetaInsumo | null;
   descripcion: string;
   descripcionLarga: string;
@@ -467,6 +469,9 @@ export interface Canal {
   /** Email del contacto (requerido por SendMessageDto del backend) */
   email?: string;
   fotoPerfil?: string | null;
+  /** Persona a cargo cuando el canal es una sede (o empresa): se muestra
+      debajo del nombre de la sede */
+  encargado?: string;
 }
 
 export interface Mensaje {

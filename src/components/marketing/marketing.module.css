@@ -196,6 +196,14 @@
 .imagenItem { position: relative; width: 104px; display: flex; flex-direction: column; gap: 4px; }
 .imagenItem img { width: 104px; height: 78px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--border); }
 .imagenItem span { font-size: 11.5px; color: var(--slate-500); }
+/* Estado del WhatsApp propio del negocio */
+.waEstado { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md, 14px); }
+.waEstadoTexto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.waEstadoTexto b { font-size: 15px; }
+.waEstadoTexto span { font-size: 13px; color: var(--slate-500); }
+/* Miniaturas de las imágenes de una plantilla en la lista */
+.miniaturas { display: inline-flex; gap: 6px; }
+.miniaturas img { width: 40px; height: 30px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
 .imagenQuitar {
   position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 22px; height: 22px;
   border: none; border-radius: 50%; background: rgba(16, 24, 40, .72); color: #fff; cursor: pointer;

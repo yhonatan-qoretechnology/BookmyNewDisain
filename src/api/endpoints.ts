@@ -98,6 +98,9 @@ export const EP = {
   marketingFiltro: (id: number) => `/marketing/filtros/${id}`,
   marketingVistaPrevia: "/marketing/filtros/vista-previa",
   marketingCampanas: "/marketing/campanas",
+  marketingPlantillas: "/marketing/plantillas",
+  marketingWhatsapp: "/marketing/whatsapp",
+  marketingPlantilla: (id: number) => `/marketing/plantillas/${id}`,
   marketingCampanaEnviar: (id: number) => `/marketing/campanas/${id}/enviar`,
   marketingCampanaCancelar: (id: number) => `/marketing/campanas/${id}/cancelar`,
   automatizacionById: (id: number) => `/automatizaciones/${id}`,
@@ -364,6 +367,11 @@ export const EP = {
      El alcance lo pone el backend a partir del token; `empresaId` solo
      lo necesita el superadmin, que no es de ningún negocio. */
   stockInsumos: "/stock/insumos",
+  /** Qore: cuentas de Amazon / eBay del negocio y envío de su stock */
+  stockMarketplaces: "/stock/marketplaces",
+  stockMarketplacesMercados: "/stock/marketplaces/mercados",
+  stockMarketplacesSincronizar: "/stock/marketplaces/sincronizar",
+  stockMarketplaceById: (id: number) => `/stock/marketplaces/${id}`,
   /** PATCH edita · DELETE archiva (activo: false), no borra */
   stockInsumoById: (id: number) => `/stock/insumos/${id}`,
   /** POST multipart (campo "imagenes") añade · DELETE { imagenes: [...] } quita */

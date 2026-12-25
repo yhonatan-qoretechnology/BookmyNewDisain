@@ -13,7 +13,7 @@ import type {
   ApiAccionNegocio, ApiCanalAsistente, ApiConversacionNegocio, ApiEstadoNegocio, ApiFilaNegocioAdmin, ApiNegociosAdmin,
   ApiRespuestaChatNegocio, NegocioAsistenteDto,
   ApiCuponCliente, ApiProgramaReferidosCliente, ApiReferidoClienteFicha, ApiReferidosClientes, ApiTipoDescuento, ApiValidacionCupon,
-  ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiVistaPreviaFiltro, CampanaClienteDto, CriteriosFiltro,
+  ApiCampanaCliente, ApiFiltroCliente, ApiOpcionesMarketing, ApiPlantillaMensaje, ApiVistaPreviaFiltro, ApiWhatsappEstado, CampanaClienteDto, ConectarWhatsappDto, CriteriosFiltro, PlantillaMensajeDto,
   ApiAccesosPage, ApiAccesosResumen,
   ApiAdminCreateResponse, ApiAppointment, ApiAppointmentStatus, ApiExtendResult, ApiCategory, ApiCategoriaGasto, ApiChatContact, ApiChatMessage, ApiChatUploadResponse, ApiChatUploadAudioResponse,
   ApiAutomatizacion, ApiCampanaEmail, ApiEjecucionAutomatizacion, ApiEventoAutomatizable,
@@ -1097,6 +1097,13 @@ export const MarketingApi = {
   crearCampana: (dto: CampanaClienteDto) => http.post<ApiCampanaCliente>(EP.marketingCampanas, dto),
   enviarCampana: (id: number, empresaId?: number) => http.post<{ ok: boolean }>(EP.marketingCampanaEnviar(id) + qEmpresa(empresaId), {}),
   cancelarCampana: (id: number, empresaId?: number) => http.post<{ ok: boolean }>(EP.marketingCampanaCancelar(id) + qEmpresa(empresaId), {}),
+  plantillas: (empresaId?: number) => http.get<ApiPlantillaMensaje[]>(EP.marketingPlantillas + qEmpresa(empresaId)),
+  crearPlantilla: (dto: PlantillaMensajeDto) => http.post<ApiPlantillaMensaje>(EP.marketingPlantillas, dto),
+  editarPlantilla: (id: number, dto: PlantillaMensajeDto) => http.patch<ApiPlantillaMensaje>(EP.marketingPlantilla(id), dto),
+  borrarPlantilla: (id: number, empresaId?: number) => http.delete<{ ok: boolean }>(EP.marketingPlantilla(id) + qEmpresa(empresaId)),
+  whatsapp: (empresaId?: number) => http.get<ApiWhatsappEstado>(EP.marketingWhatsapp + qEmpresa(empresaId)),
+  conectarWhatsapp: (dto: ConectarWhatsappDto) => http.post<ApiWhatsappEstado>(EP.marketingWhatsapp, dto),
+  desconectarWhatsapp: (empresaId?: number) => http.delete<ApiWhatsappEstado>(EP.marketingWhatsapp + qEmpresa(empresaId)),
 };
 
 export const MembresiaApi = {
@@ -1208,4 +1215,27 @@ export const AsistenteNegocioApi = {
       ...(conversacionId ? { conversacionId } : {}),
       ...(accion ? { accion } : {}),
     }),
+};
+
+/* ── Qore: tiendas online (Amazon, eBay) ───────────────────
+   Conectar cuentas y sincronizar es del dueño (y del superadmin, que
+   indica la empresa). Las credenciales se mandan una vez y no vuelven. */
+export const MarketplacesApi = {
+  listar: (empresaId?: number) =>
+    http.get<import("./types").ApiMarketplaces>(EP.stockMarketplaces + qs({ empresaId })),
+  mercados: () =>
+    http.get<Record<import("./types").ApiPlataformaMarketplace, { id: string; nombre: string }[]>>(
+      EP.stockMarketplacesMercados,
+    ),
+  crear: (dto: import("./types").CrearCuentaMarketplaceDto) =>
+    http.post<import("./types").ApiCuentaMarketplace>(EP.stockMarketplaces, dto),
+  actualizar: (id: number, dto: Partial<import("./types").CrearCuentaMarketplaceDto> & { activa?: boolean }) =>
+    http.patch<import("./types").ApiCuentaMarketplace>(EP.stockMarketplaceById(id), dto),
+  borrar: (id: number, empresaId?: number) =>
+    http.delete<{ ok: boolean }>(EP.stockMarketplaceById(id) + qs({ empresaId })),
+  sincronizar: (empresaId?: number, cuentaId?: number) =>
+    http.post<import("./types").ApiSyncMarketplaces>(
+      EP.stockMarketplacesSincronizar + qs({ empresaId, cuentaId }),
+      {},
+    ),
 };
