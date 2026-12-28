@@ -1,5 +1,5 @@
 /* ============================================================
-   Pruebas de los chats del Asistente Bookmy (sin navegador)
+   Pruebas del chat del Asistente Bookmy (sin navegador)
    ------------------------------------------------------------
    Todas, desde la carpeta del panel:
      node --test src/components/asistente/pruebas/

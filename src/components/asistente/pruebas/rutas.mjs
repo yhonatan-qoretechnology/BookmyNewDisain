@@ -1,5 +1,5 @@
 /* ============================================================
-   Pruebas de los chats: cómo carga Node los módulos del panel
+   Pruebas del chat: cómo carga Node los módulos del panel
    ------------------------------------------------------------
    No es una prueba: lo importa cada una, lo primero.
 

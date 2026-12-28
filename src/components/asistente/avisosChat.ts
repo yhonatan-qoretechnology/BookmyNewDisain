@@ -1,8 +1,8 @@
 /* ============================================================
    Asistente Bookmy — avisos del chat
    ------------------------------------------------------------
-   Sin React, aparte de los chats (ChatAsistente, el del negocio, y
-   ChatPrueba, el de prueba de antes) para poder probarlo solo. Es
+   Sin React, aparte del chat (ChatAsistente, el del negocio) para
+   poder probarlo solo. Es
    lógica pura salvo vigilarCuenta, que usa los temporizadores y
    los eventos del navegador. Los avisos de fallo dicen lo que pasó
    al enviar (avisoDeFalloChat) y al pedir una conversación nueva
@@ -66,8 +66,8 @@ export function avisoDeFalloNueva(e: unknown, t: Traducir): string {
 /** «Te quedan 53 mensajes hoy», con lo que dijo el servidor en su
     última respuesta. Es el tope por usuario y día, que cuenta todos los
     canales; en el negocio, lo que quede antes entre ese y el del
-    negocio. `espacio`: el bloque del diccionario con el texto, el del
-    chat de prueba (asistente) o el del negocio (asistenteNegocio). */
+    negocio. `espacio`: el bloque del diccionario con el texto, el de
+    siempre (asistente) o el del negocio (asistenteNegocio). */
 export function textoRestantesHoy(
   n: number,
   t: Traducir,

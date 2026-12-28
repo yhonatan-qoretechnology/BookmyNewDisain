@@ -73,10 +73,6 @@ const asistenteNegocioEn: AsistenteNegocioDictionary = {
   falloTitulo: "Couldn't load the assistant",
   falloTexto: "It may be the connection or the server. Try again in a moment.",
   reintentar: "Try again",
-
-  agendaNegocio: "Works with the schedule of {negocio}",
-  sedes: "Branches: {sedes}",
-  proximamente: "Soon you'll be able to write to it here to book, cancel and move appointments.",
 };
 
 export default asistenteNegocioEn;

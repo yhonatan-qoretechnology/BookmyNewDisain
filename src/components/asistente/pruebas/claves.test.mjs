@@ -1,7 +1,7 @@
 /* ============================================================
-   Pruebas de las claves de texto de los chats del asistente
+   Pruebas de las claves de texto del chat del asistente
    ------------------------------------------------------------
-   Busca en el código de los chats y de la página del negocio cada
+   Busca en el código del chat y de la página del negocio cada
    clave escrita tal cual («asistente.…» y «asistenteNegocio.…»),
    más las que se arman al vuelo, y comprueba que cada una es un
    texto en es y en. Si faltara, el panel enseñaría la clave
@@ -60,7 +60,7 @@ const claves = (o, ruta = "") =>
     .sort();
 const variables = (texto) => [...texto.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-describe("claves de texto de los chats y de la página del negocio", () => {
+describe("claves de texto del chat y de la página del negocio", () => {
   test("la búsqueda las encuentra (si no, la prueba no probaría nada)", () => {
     assert.ok(ESCRITAS.size > 40, String(ESCRITAS.size));
     for (const clave of ["asistenteNegocio.nueva", "asistente.placeholder", "asistenteNegocio.comprobar"]) assert.ok(ESCRITAS.has(clave), clave);

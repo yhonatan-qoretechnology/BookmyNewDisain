@@ -55,7 +55,7 @@ const ALTO = 2000;
 const VISTA = 500;
 const medidas = (faltan, alto = ALTO) => ({ scrollTop: alto - VISTA - faltan, scrollHeight: alto, clientHeight: VISTA });
 
-/* Lo que hace ChatPrueba: al bajarla el chat, `bajando` es donde empieza;
+/* Lo que hace ChatAsistente: al bajarla el chat, `bajando` es donde empieza;
    cada evento scroll pasa por trasDesplazar. */
 function recorrer(eventos, bajando) {
   const vistos = [];
@@ -88,7 +88,7 @@ describe("trasDesplazar: la bajada suave del propio chat no cuenta como «arriba
     const despues = ids(1, 2, 3, 4, 5);
     const nuevo = L.nuevoAlFinal(antes, despues);
     assert.equal(nuevo, false);
-    /* ChatPrueba baja si hay algo nuevo al final o si cuenta como abajo */
+    /* ChatAsistente baja si hay algo nuevo al final o si cuenta como abajo */
     assert.equal(nuevo || abajo, true, "la lista se baja otra vez, hasta el nuevo final");
     /* Desde donde iba (202 px del final de antes, 382 del nuevo) hasta el nuevo final */
     const alto = ALTO + 180;

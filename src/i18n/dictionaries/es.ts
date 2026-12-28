@@ -3576,9 +3576,9 @@ const es = {
        mismo en los dos países: no hay nada que desdoblar. */
     emailMessage: "Hola {cliente},\n\nTe confirmamos tu cita en {sede}:\n\nServicio: {servicio}\nFecha: {fecha}\nHora: {hora}\nPrecio: {precio}\n\n¡Te esperamos!",
   },
-  /* Asistente Bookmy: el control del superadmin y los textos que
-     comparten los chats (lo que es solo del chat del negocio va en
-     asistente-negocio.es.ts) */
+  /* Asistente Bookmy: el control del superadmin y los textos que el
+     chat del negocio comparte con su transcripción (lo que es solo del
+     chat del negocio va en asistente-negocio.es.ts) */
   asistente: {
     /* Las claves «…Uno» son la forma de 1 (t() no hace plurales) */
     conversaciones: "Conversaciones",
@@ -3677,20 +3677,15 @@ const es = {
     corrigeCampos: "Corrige los campos marcados para poder guardar.",
     guardar: "Guardar cambios",
     guardado: "Configuración guardada",
-    pruebaTitulo: "Probar el asistente",
-    pruebaSub: "Escríbele como un cliente. En modo prueba no se crean ni cancelan citas de verdad.",
     modoPrueba: "Modo prueba",
     restantes: "Te quedan {n} mensajes hoy",
     restantesUno: "Te queda {n} mensaje hoy",
     restantesNinguno: "No te quedan mensajes hoy",
     enLinea: "En línea",
     apagado: "Apagado en la app",
-    soloClientes: "Solo para clientes",
     escribiendo: "Escribiendo…",
-    conversacionPrueba: "Conversación de prueba",
     placeholder: "Escribe un mensaje…",
     enviar: "Enviar",
-    reiniciar: "Empezar de cero",
     reiniciado: "Conversación nueva",
     esperar: "Vas muy rápido. Espera {n} s y vuelve a escribir.",
     ocupado: "Todavía estoy con tu mensaje anterior. Espera un momento y vuelve a enviarlo.",

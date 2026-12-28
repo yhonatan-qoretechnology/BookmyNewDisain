@@ -9,9 +9,9 @@
 
    Viven aparte de es.ts para poder cambiarlos sin tocar el
    bloque `asistente`, que es el del control del superadmin. El
-   chat y sus tarjetas también usan textos de ese bloque que son
-   iguales en los dos chats (escribir, enviar, los avisos de
-   fallo, Confirmar…). Aquí van los propios del negocio y los que
+   chat y sus tarjetas también usan textos de ese bloque, que
+   comparten con la transcripción del control (escribir, enviar,
+   los avisos de fallo, Confirmar…). Aquí van los propios del negocio y los que
    cambian en él.
 
    El saludo y las sugerencias NO están aquí: los manda el backend
@@ -109,11 +109,6 @@ const asistenteNegocioEs = {
   falloTitulo: "No se pudo cargar el asistente",
   falloTexto: "Puede ser la conexión o el servidor. Vuelve a intentarlo en un momento.",
   reintentar: "Reintentar",
-
-  /* De la vista provisional de antes del chat. Ya no se usan. */
-  agendaNegocio: "Trabaja con la agenda de {negocio}",
-  sedes: "Sedes: {sedes}",
-  proximamente: "Muy pronto podrás escribirle aquí para reservar, cancelar y mover citas.",
 };
 
 export default asistenteNegocioEs;

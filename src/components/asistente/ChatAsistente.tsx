@@ -2,18 +2,17 @@
 /* ============================================================
    Chat del Asistente Bookmy, con el API inyectado
    ------------------------------------------------------------
-   El chat de prueba del superadmin (ChatPrueba.tsx), sin modo
-   prueba y con el API que le pase quien lo usa. Hoy lo usa el
-   asistente del negocio en el panel (el dueño y el admin de sede,
-   con Pro o Platino): reserva, cancela y mueve citas y da de alta
-   clientes DE VERDAD, siempre tras confirmar su tarjeta. Si se
-   puede usar lo decide la página con el estado: el chat solo se
+   Un chat sin modo prueba, con el API que le pase quien lo usa. Hoy
+   lo usa el asistente del negocio en el panel (el dueño y el admin
+   de sede, con Pro o Platino): reserva, cancela y mueve citas y da
+   de alta clientes DE VERDAD, siempre tras confirmar su tarjeta. Si
+   se puede usar lo decide la página con el estado: el chat solo se
    pinta si sí. Ocupa el alto de la ventana.
 
    `api` tiene que ser estable (una constante del módulo): si cambia,
    el chat vuelve a cargar la conversación.
 
-   Lo que hace robusto el chat, igual que en el de prueba:
+   Lo que hace robusto el chat:
 
    Si un envío falla, el mensaje se quita y, si salió del campo de
    texto, el texto vuelve a él. NUNCA se reenvía solo: un turno
@@ -143,10 +142,9 @@ import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
 
-/** El tope con que se guarda la cuenta (CuentaRestantes.tope). El chat
-    de prueba la quitaba si el superadmin guardaba otro tope; aquí no se
-    conoce el tope, así que es siempre este y la cuenta solo caduca con
-    el día. */
+/** El tope con que se guarda la cuenta (CuentaRestantes.tope). Aquí no
+    se conoce el tope, así que es siempre este y la cuenta solo caduca
+    con el día. */
 const TOPE = 0;
 
 /** Un mensaje del chat. Los del negocio traen más tarjetas que los de la

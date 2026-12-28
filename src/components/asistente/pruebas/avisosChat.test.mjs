@@ -1,7 +1,7 @@
 /* ============================================================
    Pruebas de avisosChat.ts (los avisos y la cuenta de la cabecera
-   de los chats: el del negocio y el de prueba) y de los textos de
-   esos avisos en es y en.
+   del chat del negocio) y de los textos de esos avisos en es y
+   en.
      node --test src/components/asistente/pruebas/
      node --test src/components/asistente/pruebas/avisosChat.test.mjs
 ============================================================ */
@@ -83,8 +83,8 @@ describe("esSinAcceso: el servidor dice que ya no se puede usar", () => {
   });
 });
 
-describe("textoRestantesHoy: «Te quedan N mensajes hoy», en los dos chats", () => {
-  test("el de prueba sigue con sus textos (asistente)", () => {
+describe("textoRestantesHoy: «Te quedan N mensajes hoy», con los dos bloques de textos", () => {
+  test("el de siempre sigue con sus textos (asistente)", () => {
     const t = traductor(es);
     const n = (x) => new Intl.NumberFormat("es-ES").format(x);
     assert.equal(A.textoRestantesHoy(53, t, n), "Te quedan 53 mensajes hoy");
@@ -163,8 +163,8 @@ describe("avisoDeFalloNueva: el aviso cuando «Nueva conversación» falla", () 
 });
 
 describe("textos de los avisos, en es y en", () => {
-  /* El chat ya no es solo de prueba: el del negocio (ChatAsistente) se
-     anuncia como «Conversación». */
+  /* El chat del negocio (ChatAsistente) se anuncia como
+     «Conversación». */
   test("la lista se anuncia con un nombre corto", () => {
     assert.equal(es.asistenteNegocio.conversacion, "Conversación");
     assert.equal(en.asistenteNegocio.conversacion, "Conversation");

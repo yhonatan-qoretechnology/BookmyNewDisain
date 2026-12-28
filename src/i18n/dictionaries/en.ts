@@ -3489,9 +3489,9 @@ const en: Dictionary = {
     emailSubject: "Your appointment confirmation — {sede}",
     emailMessage: "Hi {cliente},\n\nYour appointment at {sede} is confirmed:\n\nService: {servicio}\nDate: {fecha}\nTime: {hora}\nPrice: {precio}\n\nSee you soon!",
   },
-  /* Bookmy Assistant: the superadmin control and the texts the chats
-     share (what only the business chat uses is in
-     asistente-negocio.en.ts) */
+  /* Bookmy Assistant: the superadmin control and the texts the
+     business chat shares with its transcript (what only the
+     business chat uses is in asistente-negocio.en.ts) */
   asistente: {
     /* The «…Uno» keys are the singular form (t() has no plurals) */
     conversaciones: "Conversations",
@@ -3590,20 +3590,15 @@ const en: Dictionary = {
     corrigeCampos: "Fix the marked fields to save.",
     guardar: "Save changes",
     guardado: "Settings saved",
-    pruebaTitulo: "Try the assistant",
-    pruebaSub: "Write to it like a client. In test mode no appointments are really created or cancelled.",
     modoPrueba: "Test mode",
     restantes: "{n} messages left today",
     restantesUno: "{n} message left today",
     restantesNinguno: "No messages left today",
     enLinea: "Online",
     apagado: "Off in the app",
-    soloClientes: "Clients only",
     escribiendo: "Typing…",
-    conversacionPrueba: "Test conversation",
     placeholder: "Write a message…",
     enviar: "Send",
-    reiniciar: "Start over",
     reiniciado: "New conversation",
     esperar: "Too fast. Wait {n} s and write again.",
     ocupado: "I'm still on your previous message. Wait a moment and send it again.",

@@ -1,8 +1,8 @@
 /* ============================================================
    Asistente Bookmy — la lista de mensajes del chat
    ------------------------------------------------------------
-   Lógica pura (sin React), aparte de los chats (ChatAsistente y
-   ChatPrueba) para poder probarla sola: cuándo se cambia la lista
+   Lógica pura (sin React), aparte del chat (ChatAsistente) para
+   poder probarla sola: cuándo se cambia la lista
    que se ve por la del servidor y cuándo baja sola hasta el final.
    Sus pruebas están en pruebas/listaChat.test.mjs.
 ============================================================ */

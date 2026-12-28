@@ -1,6 +1,6 @@
 /* ============================================================
-   Asistente Bookmy — los chats (el del negocio, ChatAsistente, y
-   el de prueba de antes, ChatPrueba) y las transcripciones
+   Asistente Bookmy — el chat del negocio (ChatAsistente) y las
+   transcripciones
    Todo cuelga de los tokens del panel: claro, oscuro y el color
    de marca que elija cada negocio salen solos.
 ============================================================ */
@@ -29,9 +29,8 @@
   overflow: hidden;
 }
 
-/* Cabecera: avatar · nombre (y debajo el estado y «Modo prueba») · ↻.
-   La píldora va con el estado y no en la fila del nombre: a 375 px no
-   cabían los tres y el nombre quedaba debajo de la píldora. */
+/* Cabecera: avatar · nombre, el negocio y, debajo, «En línea» y los
+   mensajes que quedan hoy · «Nueva conversación». */
 .cabecera {
   display: flex;
   align-items: center;
@@ -49,7 +48,6 @@
   box-shadow: 0 0 0 4px var(--teal-50);
 }
 .identidad { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.identidad b { display: block; font-size: 14px; color: var(--navy-900); overflow-wrap: anywhere; }
 .lineaEstado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .estado {
   display: inline-flex;
@@ -59,10 +57,7 @@
   font-size: 12px;
   color: var(--as-mudo);
 }
-.estado svg { width: 13px; height: 13px; flex: none; }
-/* Cada situación con su forma y su color, no solo el color:
-   en línea = punto verde lleno; apagado = aro ámbar;
-   sin proveedor = llave roja; solo clientes = aro gris. */
+/* «En línea»: punto verde lleno, siempre con el texto al lado. */
 .punto {
   flex: none;
   width: 8px;
@@ -70,23 +65,10 @@
   border-radius: 50%;
   background: var(--green);
 }
-.estadoApagado .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--amber); }
-.estadoSoloClientes .punto { background: transparent; box-shadow: inset 0 0 0 2px var(--slate-500); }
-.estadoSinProveedor { color: var(--as-rojo); font-weight: 700; }
-.pildoraPrueba {
-  flex: none;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--teal-700);
-  background: var(--teal-50);
-  border-radius: var(--radius-pill);
-  padding: 4px 10px;
-}
-/* «Te quedan 53 mensajes hoy»: texto pequeño y gris, detrás de la
-   píldora. Si no cabe en la línea, baja a la siguiente. A 375 px la
-   columna mide ~141 px y no cabe entero: sin `balance` se partía en
-   «Te quedan 53 mensajes» y «hoy» solo debajo; con él, dos líneas
-   parejas («Te quedan 53» / «mensajes hoy»). */
+/* «Te quedan 53 mensajes hoy»: texto pequeño y gris, detrás de «En
+   línea». Si no cabe en la línea, baja a la siguiente. Sin `balance`
+   se partía en «Te quedan 53 mensajes» y «hoy» solo debajo; con él,
+   dos líneas parejas («Te quedan 53» / «mensajes hoy»). */
 .restantes { min-width: 0; font-size: 12px; color: var(--as-mudo); text-wrap: balance; }
 
 /* ── Mensajes ───────────────────────────────────────────────── */
@@ -154,7 +136,7 @@
 }
 @media (prefers-reduced-motion: reduce) { .escribiendo span { animation: none; opacity: .7; } }
 
-/* El aviso «no se pudo comprobar» del chat de prueba, que se queda
+/* El aviso «no se pudo comprobar» del chat, que se queda
    mientras dure. Texto pequeño en un recuadro de trazos, no una
    burbuja: no es una respuesta del asistente. */
 .sinComprobar {
@@ -468,7 +450,7 @@
   outline-offset: 2px;
 }
 /* La lista de mensajes recoge el foco del botón que manda algo (ver
-   enviar en ChatAsistente y en ChatPrueba), y se llega a ella con Tab
+   enviar en ChatAsistente), y se llega a ella con Tab
    para desplazarla. Su anillo va por dentro: .chat corta lo que
    sobresale. */
 .chat .mensajes:focus-visible {
@@ -476,12 +458,9 @@
   outline-offset: -2px;
 }
 
-/* Área táctil de 44 px en pantallas táctiles (MASTER). El ↻ de la
-   cabecera del chat de prueba es un IconButton, que en táctil se queda
-   en 40 px. */
+/* Área táctil de 44 px en pantallas táctiles (MASTER). */
 @media (hover: none) {
   .botonMini, .botonMiniNeutro, .sugerencia, .nueva { min-height: 44px; }
-  .cabecera .reiniciar { width: 44px; height: 44px; }
 }
 
 @media (max-width: 600px) {

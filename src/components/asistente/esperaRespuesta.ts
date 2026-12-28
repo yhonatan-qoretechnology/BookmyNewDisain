@@ -1,7 +1,7 @@
 /* ============================================================
    Asistente Bookmy — la respuesta que aún no ha llegado
    ------------------------------------------------------------
-   Sin React, aparte de los chats (ChatAsistente y ChatPrueba)
+   Sin React, aparte del chat (ChatAsistente)
    para poder probarlo solo. Es lógica pura salvo conPlazo, que
    usa un temporizador. Sus pruebas están en
    pruebas/esperaRespuesta.test.mjs.

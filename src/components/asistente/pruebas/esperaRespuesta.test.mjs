@@ -207,10 +207,10 @@ describe("pasoTrasReleer: qué se hace tras cada relectura sin la respuesta", ()
     assert.equal(E.primeraRelectura({ ...espera, sinComprobar: true }, AHORA + 3 * MIN), 15 * S);
   });
 
-  /* Lo que haría ChatPrueba con una serie de relecturas que no traen la
+  /* Lo que haría ChatAsistente con una serie de relecturas que no traen la
      respuesta: las `fallan` primeras no se pueden leer (o se cuelgan) y
      las demás sí. Devuelve los avisos, cuándo se dio cada uno y las
-     pausas entre lecturas. Al pasar a sin comprobar, ChatPrueba vuelve a
+     pausas entre lecturas. Al pasar a sin comprobar, ChatAsistente vuelve a
      empezar la espera: las cuentas de esa vuelta empiezan de cero. */
   function simular(fallan, { colgadas = false, serie = null } = {}) {
     const tipoDe = serie || ((n) => (n < fallan ? (colgadas ? "colgada" : "fallo") : "leida"));

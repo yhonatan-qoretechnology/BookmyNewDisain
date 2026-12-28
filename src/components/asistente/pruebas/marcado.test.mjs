@@ -1,5 +1,5 @@
 /* ============================================================
-   Pruebas del marcado de los chats: lo que no se puede probar
+   Pruebas del marcado del chat: lo que no se puede probar
    con lógica pura (sin navegador, sin React). Como claves.test.mjs,
    lee el código de los componentes y mira que:
    · «Escribiendo…» se anuncia en una región que está siempre y solo
