@@ -43,7 +43,6 @@ const AL_VUELO = [
     `asistenteNegocio.motivos.${m}.titulo`,
     `asistenteNegocio.motivos.${m}.texto`,
   ]),
-  ...["asistente", "asistenteNegocio"].flatMap((e) => [`${e}.restantes`, `${e}.restantesUno`, `${e}.restantesNinguno`]),
   ...["textoCancelarCita", "textoMoverCita"].flatMap((c) => [`asistenteNegocio.${c}`, `asistenteNegocio.${c}SinCliente`]),
   ...PANTALLAS.map((p) => `asistente.pantallas.${p}`),
 ];

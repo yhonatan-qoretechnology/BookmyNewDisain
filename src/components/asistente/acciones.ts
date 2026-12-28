@@ -6,10 +6,10 @@
 
    Un botón de una tarjeta manda dos cosas: un texto, que se ve en
    el chat como si lo hubiera escrito quien usa el chat, y una
-   acción (qué tocó y su referencia). El chat de la app y el del
-   negocio no aceptan las mismas acciones: el backend rechaza con
-   un 400 la que no es de su chat. Por eso cada chat pasa la acción
-   por la suya (accionDeLaApp, accionDelNegocio) antes de mandarla.
+   acción (qué tocó y su referencia). El chat del negocio no acepta
+   las acciones que solo tiene la app: el backend rechaza con un 400
+   la que no es de su chat. Por eso la acción pasa por
+   accionDelNegocio antes de mandarla.
 ============================================================ */
 import type { ApiAccionAsistente, ApiAccionNegocio } from "@/api/types";
 
@@ -41,25 +41,6 @@ export function accionDelNegocio(a?: AccionTarjeta): ApiAccionNegocio | undefine
     case "cancelar_cita":
     case "mover_cita":
       return { tipo: a.tipo, ref: a.ref };
-    default:
-      return undefined;
-  }
-}
-
-/** La acción tal como la acepta el chat de la app, o undefined si es de
-    las que solo tiene el negocio (elegir_cliente, mover_cita). */
-export function accionDeLaApp(a?: AccionTarjeta): ApiAccionAsistente | undefined {
-  if (!a) return undefined;
-  switch (a.tipo) {
-    case "elegir_hueco":
-    case "elegir_opcion":
-    case "confirmar":
-    case "cancelar_cita":
-      return { tipo: a.tipo, ref: a.ref };
-    case "aceptar_extra":
-      return { tipo: "aceptar_extra", servicioId: a.servicioId };
-    case "rechazar_extra":
-      return { tipo: "rechazar_extra" };
     default:
       return undefined;
   }

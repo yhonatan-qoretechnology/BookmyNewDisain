@@ -159,7 +159,7 @@ export const primeraRelectura = (e: Espera, ahora: number): number =>
     · Si no se pudo leer, se reintenta seguido, por si fue un corte de un
       momento.
     · Si aun así no se puede, sinComprobar. Avisar de que no hubo
-      respuesta sería falso si está guardada, y quien prueba la mandaría
+      respuesta sería falso si está guardada, y quien escribe la mandaría
       otra vez: un segundo turno, quizá contra una tarjeta vieja.
     Sin comprobar, se lee cada RELEER_SIN_COMPROBAR_MS hasta que se pueda;
     entonces, lo normal: si aún queda plazo, se sigue esperando como

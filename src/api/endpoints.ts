@@ -392,14 +392,10 @@ export const EP = {
   notificationRead: (id: number) => `/notifications/${id}/read`,
   notificationsReadAll: "/notifications/read-all",
 
-  /* @Controller('asistente-bookmy') — el chatbot de la app. Todas con JWT;
-     las de /admin, además, SUPER_ADMIN. Ya no hay modo prueba: las de la
-     app son del CLIENT; a cualquier otro rol (también al superadmin),
-     estado le dice «solo_clientes» y las demás responden 403. */
-  asistenteEstado: "/asistente-bookmy/estado",
-  asistenteConversacion: "/asistente-bookmy/conversacion",
-  asistenteConversacionNueva: "/asistente-bookmy/conversacion/nueva",
-  asistenteChat: "/asistente-bookmy/chat",
+  /* @Controller('asistente-bookmy') — el control del chatbot de la app.
+     Todas con JWT y SUPER_ADMIN. Las del chat de la app (estado,
+     conversacion, conversacion/nueva y chat) son solo del CLIENT y el
+     panel no las usa. */
   asistenteAdminConfig: "/asistente-bookmy/admin/config",
   asistenteAdminResumen: "/asistente-bookmy/admin/resumen",
   /** GET ?pagina&limite&canal (APP|NEGOCIO|PRUEBA)&q&empresaId */

@@ -45,8 +45,8 @@ export const estaAbajo = (el: Medidas): boolean => el.scrollHeight - el.scrollTo
     · Abajo del todo: abajo, y la bajada acabó.
     · La baja el chat y no ha subido: es su animación, sigue contando
       como abajo. Un píxel de margen: con zoom, scrollTop lleva decimales.
-    · Si no, la ha movido quien prueba (al subir se corta la animación):
-      manda dónde está. */
+    · Si no, la ha movido quien usa el chat (al subir se corta la
+      animación): manda dónde está. */
 export function trasDesplazar(el: Medidas, bajando: number | null): { abajo: boolean; bajando: number | null } {
   if (estaAbajo(el)) return { abajo: true, bajando: null };
   if (bajando !== null && el.scrollTop >= bajando - 1) return { abajo: true, bajando: el.scrollTop };

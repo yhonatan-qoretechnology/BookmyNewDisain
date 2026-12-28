@@ -8,8 +8,7 @@ import { EP } from "./endpoints";
 import { cabecerasRecaptcha } from "@/lib/recaptcha";
 import type {
   ApiCicloPro, ApiMembresiaMia, ApiMembresiasAdmin, ApiPreciosMembresia, ApiSedesPlan,
-  ApiAccionAsistente, ApiConfigAsistente, ApiConversacionActualAsistente, ApiConversacionAsistenteDetalle,
-  ApiConversacionesAsistente, ApiEstadoAsistente, ApiRespuestaAsistente, ApiResumenAsistente, ConfigAsistenteDto,
+  ApiConfigAsistente, ApiConversacionAsistenteDetalle, ApiConversacionesAsistente, ApiResumenAsistente, ConfigAsistenteDto,
   ApiAccionNegocio, ApiCanalAsistente, ApiConversacionNegocio, ApiEstadoNegocio, ApiFilaNegocioAdmin, ApiNegociosAdmin,
   ApiRespuestaChatNegocio, NegocioAsistenteDto,
   ApiCuponCliente, ApiProgramaReferidosCliente, ApiReferidoClienteFicha, ApiReferidosClientes, ApiTipoDescuento, ApiValidacionCupon,
@@ -1166,20 +1165,11 @@ export const DocumentosApi = {
 };
 
 /* ── Asistente Bookmy ───────────────────────────────────────────
-   El chatbot de la app y su control. Desde el panel, el superadmin lo
+   El control del chatbot de la app. Desde el panel, el superadmin lo
    configura y ve su uso (app y panel de los negocios, también por
-   negocio) y las conversaciones. Ya no hay modo prueba: estado,
-   conversacion, nueva y chat son las de la app (solo CLIENT). */
+   negocio) y las conversaciones. El chat de la app es solo del CLIENT:
+   el panel no lo usa. */
 export const AsistenteApi = {
-  estado: () => http.get<ApiEstadoAsistente>(EP.asistenteEstado),
-  conversacion: () => http.get<ApiConversacionActualAsistente>(EP.asistenteConversacion),
-  nueva: () => http.post<{ ok: boolean }>(EP.asistenteConversacionNueva, {}),
-  chat: (texto: string, conversacionId?: string | null, accion?: ApiAccionAsistente) =>
-    http.post<ApiRespuestaAsistente>(EP.asistenteChat, {
-      texto,
-      ...(conversacionId ? { conversacionId } : {}),
-      ...(accion ? { accion } : {}),
-    }),
   config: () => http.get<ApiConfigAsistente>(EP.asistenteAdminConfig),
   guardarConfig: (dto: ConfigAsistenteDto) => http.put<ApiConfigAsistente>(EP.asistenteAdminConfig, dto),
   resumen: (dias = 7) => http.get<ApiResumenAsistente>(EP.asistenteAdminResumen + qs({ dias })),
@@ -1200,9 +1190,10 @@ export const AsistenteApi = {
    El chat del panel para el dueño y el administrador de sede, con
    Pro o Platino: reserva, cancela y mueve citas y da de alta clientes
    de verdad, siempre tras una confirmación. El negocio y la sede los
-   pone el backend con la sesión. Mismas cuatro llamadas que las de la
-   app (estado, conversacion, nueva, chat), para que un mismo chat
-   pueda usar una u otra. */
+   pone el backend con la sesión. Cuatro llamadas, con la misma forma
+   que las del chat de la app en el backend: el estado lo pide la
+   página y las otras tres, ChatAsistente (API_NEGOCIO, en
+   AsistenteNegocio.tsx). */
 export const AsistenteNegocioApi = {
   /** Siempre 200 para estos roles: `motivo` dice por qué no está disponible. */
   estado: () => http.get<ApiEstadoNegocio>(EP.asistenteNegocioEstado),

@@ -64,18 +64,11 @@ export function avisoDeFalloNueva(e: unknown, t: Traducir): string {
 }
 
 /** «Te quedan 53 mensajes hoy», con lo que dijo el servidor en su
-    última respuesta. Es el tope por usuario y día, que cuenta todos los
-    canales; en el negocio, lo que quede antes entre ese y el del
-    negocio. `espacio`: el bloque del diccionario con el texto, el de
-    siempre (asistente) o el del negocio (asistenteNegocio). */
-export function textoRestantesHoy(
-  n: number,
-  t: Traducir,
-  formato: (n: number) => string,
-  espacio: "asistente" | "asistenteNegocio" = "asistente"
-): string {
-  if (n <= 0) return t(`${espacio}.restantesNinguno`);
-  return t(n === 1 ? `${espacio}.restantesUno` : `${espacio}.restantes`, { n: formato(n) });
+    última respuesta: lo que quede antes entre el tope por usuario y día,
+    que cuenta todos los canales, y el del negocio. */
+export function textoRestantesHoy(n: number, t: Traducir, formato: (n: number) => string): string {
+  if (n <= 0) return t("asistenteNegocio.restantesNinguno");
+  return t(n === 1 ? "asistenteNegocio.restantesUno" : "asistenteNegocio.restantes", { n: formato(n) });
 }
 
 /** restantesHoy de una respuesta, si es un número que se pueda enseñar. */
@@ -84,13 +77,11 @@ export const restantesDe = (valor: unknown): number | null =>
 
 /** Lo que dijo la última respuesta de los mensajes que quedan hoy. El
     servidor los cuenta por su día UTC al recibir el mensaje. Se guarda:
-    · tope: el tope por usuario que había al enviar.
     · dia: ese día UTC del servidor (AAAA-MM-DD).
     · desfase: cuánto va el reloj del servidor por delante del de este
       navegador, en ms (negativo si va por detrás). */
 export interface CuentaRestantes {
   n: number;
-  tope: number;
   dia: string;
   desfase: number;
 }
@@ -127,18 +118,12 @@ export function desfaseDelServidor(creado: string, recibido: number): number | n
     servidor al recibir el mensaje, que es el que cuenta. Así, si aquí ya
     es mañana y allí aún no, la cuenta de su día no pasa por la de hoy.
     Si `creado` no se entiende, manda el reloj de aquí. */
-export function cuentaDeRespuesta(
-  valor: unknown,
-  tope: number,
-  enviado: number,
-  recibido: number,
-  creado: string
-): CuentaRestantes | null {
+export function cuentaDeRespuesta(valor: unknown, enviado: number, recibido: number, creado: string): CuentaRestantes | null {
   const n = restantesDe(valor);
   if (n === null) return null;
   const desfase = desfaseDelServidor(creado, recibido) ?? 0;
   const dia = diaUtc(enviado + desfase);
-  return dia === null ? null : { n, tope, dia, desfase };
+  return dia === null ? null : { n, dia, desfase };
 }
 
 /** La cuenta que trae una lectura (el estado, la conversación o la
@@ -146,18 +131,18 @@ export function cuentaDeRespuesta(
     enseñar. Una lectura no dice la hora del servidor: el día sale de
     `leido` (Date.now() aquí al pedirla) con el desfase ya conocido, el
     de la última respuesta del chat. Sin él, el reloj de aquí. */
-export function cuentaDeLectura(valor: unknown, tope: number, leido: number, desfase: number | null): CuentaRestantes | null {
+export function cuentaDeLectura(valor: unknown, leido: number, desfase: number | null): CuentaRestantes | null {
   const n = restantesDe(valor);
   if (n === null) return null;
   const d = desfase ?? 0;
   const dia = diaUtc(leido + d);
-  return dia === null ? null : { n, tope, dia, desfase: d };
+  return dia === null ? null : { n, dia, desfase: d };
 }
 
 /** ¿Dicen lo mismo? Así una relectura que trae la misma cuenta no la
     cambia (ni vuelve a vigilarla). */
 export const mismaCuenta = (a: CuentaRestantes | null, b: CuentaRestantes | null): boolean =>
-  a === b || (!!a && !!b && a.n === b.n && a.tope === b.tope && a.dia === b.dia && a.desfase === b.desfase);
+  a === b || (!!a && !!b && a.n === b.n && a.dia === b.dia && a.desfase === b.desfase);
 
 /** La cuenta cuando un envío falló aquí pero el servidor sí guardó el
     mensaje: ya cuenta para el tope, así que queda uno menos. Salvo un
@@ -171,12 +156,11 @@ export function cuentaTrasGuardado(c: CuentaRestantes | null, confirmar: boolean
 /** ¿Sigue siendo, en el servidor, el día de la cuenta? */
 export const esDelDia = (c: CuentaRestantes, ahora: number): boolean => c.dia === diaUtc(ahora + c.desfase);
 
-/** La cuenta que se puede enseñar ahora, o null. Deja de valer si el
-    tope por usuario ya no es el de cuando se envió (se guardó otro) o si
-    en el servidor ya es otro día UTC: no se sabe cuántos quedan hasta la
+/** La cuenta que se puede enseñar ahora, o null. Deja de valer si en el
+    servidor ya es otro día UTC: no se sabe cuántos quedan hasta la
     siguiente respuesta. */
-export function restantesVigentes(c: CuentaRestantes | null, tope: number, ahora: number): number | null {
-  return c && c.tope === tope && esDelDia(c, ahora) ? c.n : null;
+export function restantesVigentes(c: CuentaRestantes | null, ahora: number): number | null {
+  return c && esDelDia(c, ahora) ? c.n : null;
 }
 
 /** Llama a `alCaducar` cuando la cuenta deja de ser del día, aunque no

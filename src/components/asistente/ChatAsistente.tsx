@@ -55,8 +55,8 @@
    (MensajesAsistente). «Ver la reserva» funciona en todas: solo abre
    el detalle de la reserva (onVerReserva).
 
-   La cabecera dice cuántos mensajes quedan hoy (en el negocio, lo
-   que quede antes entre el tope por usuario y el del negocio). Llega
+   La cabecera dice cuántos mensajes quedan hoy (lo que quede antes
+   entre el tope por usuario y el del negocio). Llega
    con el estado, con la conversación y con cada respuesta. Va por el
    día UTC del servidor y se quita cuando empieza el siguiente, hasta
    que llegue otra: ya no sería verdad (avisosChat.ts).
@@ -142,29 +142,25 @@ import styles from "./asistente.module.css";
 
 const MAX_CARACTERES = 1000;
 
-/** El tope con que se guarda la cuenta (CuentaRestantes.tope). Aquí no
-    se conoce el tope, así que es siempre este y la cuenta solo caduca
-    con el día. */
-const TOPE = 0;
-
 /** Un mensaje del chat. Los del negocio traen más tarjetas que los de la
     app (ApiTarjetaNegocio): los de la app también caben. */
 export type MensajeChat = ApiMensajeVisibleNegocio;
 
-/** Una conversación leída. `restantesHoy` solo lo trae la del negocio. */
+/** Una conversación leída. `restantesHoy`: los mensajes que quedan
+    hoy, o null si no se sabe. */
 export interface ConversacionDelChat {
   conversacionId: string | null;
   mensajes: MensajeChat[];
   restantesHoy?: number | null;
 }
 
-/** Lo que el chat pide al servidor: las llamadas de la app y las del
-    negocio son las mismas (el estado lo pide la página). */
+/** Lo que el chat pide al servidor: AsistenteNegocio.tsx le pasa las
+    de AsistenteNegocioApi (API_NEGOCIO). El estado lo pide la página. */
 export interface ApiDelChat {
   /** La conversación abierta, o una vacía. */
   conversacion: () => Promise<ConversacionDelChat>;
-  /** Cierra la conversación y empieza otra, vacía. Si trae su id o
-      restantesHoy (el negocio), se usan. */
+  /** Cierra la conversación y empieza otra, vacía. Si la respuesta
+      trae id o restantesHoy, se usan. */
   nueva: () => Promise<object>;
   /** La acción llega como la manda la tarjeta: quien inyecta el API la
       pasa a la de su chat (acciones.ts). */
@@ -256,7 +252,7 @@ export default function ChatAsistente({
      persona y día, no por conversación: «Nueva conversación» no lo
      borra. Guarda también el día del servidor: ver avisosChat.ts. */
   const [cuentaRestantes, setCuentaRestantes] = useState<CuentaRestantes | null>(() =>
-    cuentaDeLectura(restantesIniciales, TOPE, Date.now(), null)
+    cuentaDeLectura(restantesIniciales, Date.now(), null)
   );
   /* Cuando empieza el día siguiente en el servidor, la cuenta caduca: se
      quita aunque no se toque nada en la página, también si el equipo se
@@ -349,7 +345,7 @@ export default function ChatAsistente({
         /* Si acaba en un mensaje del usuario, su respuesta aún no estaba */
         releerDespues.current = c.mensajes[c.mensajes.length - 1]?.rol === "user";
         fijarEspera(esperaDeRespuesta(c.mensajes, Date.now(), desfaseServidor.current));
-        ponerCuenta(cuentaDeLectura(c.restantesHoy, TOPE, leido, desfaseServidor.current));
+        ponerCuenta(cuentaDeLectura(c.restantesHoy, leido, desfaseServidor.current));
       })
       .catch((e: unknown) => {
         if (!vivo) return;
@@ -480,7 +476,7 @@ export default function ChatAsistente({
       }
       relecturaPerdida.current = false;
       /* La cuenta de hoy, si la trae: es la del servidor ahora mismo */
-      const cuenta = cuentaDeLectura(c.restantesHoy, TOPE, leido, desfaseServidor.current);
+      const cuenta = cuentaDeLectura(c.restantesHoy, leido, desfaseServidor.current);
       ponerCuenta(cuenta);
       return { nuevos, conCuenta: cuenta !== null };
     },
@@ -624,7 +620,7 @@ export default function ChatAsistente({
         const r = await api.chat(limpio, conversacionId, accion);
         ultimoId.current = Math.max(ultimoId.current, r.mensaje.id);
         setConversacionId(r.conversacionId);
-        setCuentaRestantes(cuentaDeRespuesta(r.restantesHoy, TOPE, enviado, Date.now(), r.mensaje.createdAt));
+        setCuentaRestantes(cuentaDeRespuesta(r.restantesHoy, enviado, Date.now(), r.mensaje.createdAt));
         desfaseServidor.current = desfaseDelServidor(r.mensaje.createdAt, Date.now()) ?? desfaseServidor.current;
         setMensajes((m) => [...m, r.mensaje]);
         /* Si el servidor lo aceptó, el turno que se esperaba ya acabó */
@@ -684,7 +680,7 @@ export default function ChatAsistente({
       const r = await api.nueva();
       /* Ni una que empezara mientras tanto (la espera relee sola) */
       generacion.current++;
-      /* La del negocio devuelve la nueva (vacía), con su id y la cuenta */
+      /* Llega vacía y sin id (lo trae la primera respuesta), con la cuenta */
       setConversacionId("conversacionId" in r && typeof r.conversacionId === "string" ? r.conversacionId : null);
       setMensajes([]);
       releerDespues.current = false;
@@ -692,7 +688,7 @@ export default function ChatAsistente({
       fijarEspera(null);
       /* Un envío sin comprobar era de la conversación que se cierra */
       fijarEnDuda(null);
-      ponerCuenta(cuentaDeLectura("restantesHoy" in r ? r.restantesHoy : null, TOPE, leido, desfaseServidor.current));
+      ponerCuenta(cuentaDeLectura("restantesHoy" in r ? r.restantesHoy : null, leido, desfaseServidor.current));
       toast(t("asistente.reiniciado"), "success");
     } catch (e) {
       toast(avisoDeFalloNueva(e, t), "error");
@@ -743,7 +739,7 @@ export default function ChatAsistente({
   }, [ajustarCampo]);
 
   const vacio = mensajes.length === 0;
-  const restantesHoy = restantesVigentes(cuentaRestantes, TOPE, Date.now());
+  const restantesHoy = restantesVigentes(cuentaRestantes, Date.now());
 
   return (
     <div className={`${styles.chat} ${styles.chatPagina}`}>
@@ -757,7 +753,7 @@ export default function ChatAsistente({
               <span className={styles.punto} aria-hidden />
               {t("asistenteNegocio.enLinea")}
             </span>
-            {restantesHoy !== null && <span className={styles.restantes}>{textoRestantesHoy(restantesHoy, t, numero, "asistenteNegocio")}</span>}
+            {restantesHoy !== null && <span className={styles.restantes}>{textoRestantesHoy(restantesHoy, t, numero)}</span>}
           </span>
         </div>
         {/* En el móvil solo el icono: el nombre lo da aria-label. Parado

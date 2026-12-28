@@ -1,7 +1,6 @@
 /* ============================================================
    Pruebas de acciones.ts (lo que mandan los botones de las
-   tarjetas en el chat de la app y en el del negocio) y de sus
-   textos en es y en.
+   tarjetas en el chat del negocio) y de sus textos en es y en.
      node --test src/components/asistente/pruebas/
      node --test src/components/asistente/pruebas/acciones.test.mjs
 ============================================================ */
@@ -36,22 +35,6 @@ describe("accionDelNegocio: al chat del negocio solo van sus acciones", () => {
     assert.equal(A.accionDelNegocio({ tipo: "aceptar_extra", servicioId: 7 }), undefined);
     assert.equal(A.accionDelNegocio({ tipo: "rechazar_extra" }), undefined);
     assert.equal(A.accionDelNegocio(undefined), undefined);
-  });
-});
-
-describe("accionDeLaApp: al chat de la app solo van sus acciones", () => {
-  test("las de la app pasan igual que antes", () => {
-    for (const tipo of ["elegir_hueco", "elegir_opcion", "confirmar", "cancelar_cita"]) {
-      assert.deepEqual(A.accionDeLaApp({ tipo, ref: "h3" }), { tipo, ref: "h3" }, tipo);
-    }
-    assert.deepEqual(A.accionDeLaApp({ tipo: "aceptar_extra", servicioId: 7 }), { tipo: "aceptar_extra", servicioId: 7 });
-    assert.deepEqual(A.accionDeLaApp({ tipo: "rechazar_extra" }), { tipo: "rechazar_extra" });
-  });
-
-  test("las que solo tiene el negocio no van", () => {
-    assert.equal(A.accionDeLaApp({ tipo: "elegir_cliente", ref: "k1" }), undefined);
-    assert.equal(A.accionDeLaApp({ tipo: "mover_cita", ref: "c1" }), undefined);
-    assert.equal(A.accionDeLaApp(undefined), undefined);
   });
 });
 

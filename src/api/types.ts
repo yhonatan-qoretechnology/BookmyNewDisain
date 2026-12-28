@@ -2003,8 +2003,10 @@ export interface DocumentoDatosDto {
 }
 
 /* ── Asistente Bookmy (src/asistente-bookmy en el backend) ─────────
-   Espejo de asistente-bookmy.tipos.ts. Las TARJETAS son lo que se
-   pinta debajo de cada mensaje del asistente.
+   Espejo de asistente-bookmy.tipos.ts, salvo el contrato HTTP del chat
+   de la app (MensajeVisible, RespuestaChat, EstadoAsistente), que el
+   panel no usa. Las TARJETAS son lo que se pinta debajo de cada
+   mensaje del asistente.
    · `prueba` sigue llegando, pero ya no hay modo prueba: es false
      salvo en las conversaciones de prueba antiguas (canal PRUEBA).
    · `cliente` solo llega en el asistente del negocio: dice para quién
@@ -2087,54 +2089,10 @@ export type ApiTarjetaAsistente =
   | { tipo: "accion"; texto: string; pantalla: string; params: Record<string, string | number> }
   | { tipo: "aviso"; texto: string };
 
-export interface ApiMensajeAsistente {
-  id: number;
-  rol: "user" | "assistant";
-  texto: string | null;
-  tarjetas: ApiTarjetaAsistente[];
-  createdAt: string;
-}
-
-export interface ApiEstadoAsistente {
-  disponible: boolean;
-  activo: boolean;
-  nombre: string;
-  saludo: string;
-  sugerencias: string[];
-  /** Por qué no está disponible. «solo_clientes»: el rol no es CLIENT
-      (dueños, empleados y también el superadmin, porque ya no hay modo
-      prueba); entonces disponible y activo son false, y preferencia,
-      conversacion, conversacion/nueva y chat responden 403. El dueño y
-      el admin de sede tienen su propio asistente (ApiEstadoNegocio). */
-  motivo: "apagado" | "sin_proveedor" | "solo_clientes" | null;
-}
-
 export type ApiAccionAsistente =
   | { tipo: "elegir_hueco" | "elegir_opcion" | "confirmar" | "cancelar_cita"; ref: string }
   | { tipo: "aceptar_extra"; servicioId: number }
   | { tipo: "rechazar_extra" };
-
-/** Respuesta de POST /asistente-bookmy/chat. Un turno puede tardar
-    hasta ~90 s. Si otro turno de la misma conversación sigue en marcha,
-    responde 409 { message } en el idioma de la cuenta: el panel enseña
-    su propio texto (asistente.ocupado) y NO lo reenvía solo. */
-export interface ApiRespuestaAsistente {
-  conversacionId: string;
-  mensaje: ApiMensajeAsistente;
-  /** @deprecated Siempre false: ya no hay modo prueba. Se sigue
-      enviando por compatibilidad con la app. */
-  modoPrueba: boolean;
-  /** Mensajes que le quedan hoy (día UTC) a quien escribe: el tope por
-      usuario cuenta todos los canales. null si el backend no lo da. */
-  restantesHoy: number | null;
-}
-
-export interface ApiConversacionActualAsistente {
-  conversacionId: string | null;
-  mensajes: ApiMensajeAsistente[];
-  /** @deprecated Siempre false: ya no hay modo prueba. */
-  modoPrueba: boolean;
-}
 
 export interface ApiProveedorAsistente {
   nombre: "anthropic" | "openai" | null;
@@ -2422,9 +2380,9 @@ export interface ApiConversacionNegocio {
   restantesHoy: number | null;
 }
 
-/** POST negocio/chat. Como el de la app: 409 si otro turno de la
-    conversación sigue en marcha y 429 (con retryAfterSeconds) si se
-    escribe demasiado deprisa. */
+/** POST negocio/chat. Como el chat de la app en el backend: 409 si
+    otro turno de la conversación sigue en marcha y 429 (con
+    retryAfterSeconds) si se escribe demasiado deprisa. */
 export interface ApiRespuestaChatNegocio {
   conversacionId: string;
   mensaje: ApiMensajeVisibleNegocio;

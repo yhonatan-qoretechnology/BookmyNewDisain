@@ -22,7 +22,7 @@ describe("mismosMensajes: si son los mismos, la lista que se ve no se cambia", (
   });
 });
 
-describe("nuevoAlFinal: lo que hace bajar la lista aunque quien prueba haya subido", () => {
+describe("nuevoAlFinal: lo que hace bajar la lista aunque quien usa el chat haya subido", () => {
   test("un mensaje enviado, una respuesta o la conversación al abrir sí", () => {
     assert.equal(L.nuevoAlFinal(ids(1, 2), ids(1, 2, -1)), true, "enviado");
     assert.equal(L.nuevoAlFinal(ids(1, 2, -1), ids(1, 2, -1, 3)), true, "respuesta");
@@ -98,7 +98,7 @@ describe("trasDesplazar: la bajada suave del propio chat no cuenta como «arriba
     assert.equal(bajando, null);
   });
 
-  test("si quien prueba sube a media bajada, cuenta lo suyo: arriba, y ya no la baja el chat", () => {
+  test("si quien usa el chat sube a media bajada, cuenta lo suyo: arriba, y ya no la baja el chat", () => {
     const eventos = [298, 287, 262].map((f) => medidas(f));
     /* La rueda hacia arriba corta la animación: la lista sube */
     eventos.push(medidas(380), medidas(520), medidas(640));

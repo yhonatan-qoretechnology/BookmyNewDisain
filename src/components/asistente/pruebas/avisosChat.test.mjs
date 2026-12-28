@@ -36,38 +36,53 @@ describe("desfaseDelServidor: la hora del servidor de cada respuesta", () => {
 
 describe("cuentaDeRespuesta: la cuenta de la cabecera va por el día del servidor", () => {
   test("con el desfase de la respuesta; desfase 0 si su hora no se entiende; sin número, sin cuenta", () => {
-    assert.deepEqual(A.cuentaDeRespuesta(40, 80, AHORA - 2 * S, AHORA, iso(AHORA - 4 * MIN)), { n: 40, tope: 80, dia: "2026-12-17", desfase: -4 * MIN });
-    assert.deepEqual(A.cuentaDeRespuesta(40, 80, AHORA - 2 * S, AHORA, "x"), { n: 40, tope: 80, dia: "2026-12-17", desfase: 0 });
-    assert.equal(A.cuentaDeRespuesta(null, 80, AHORA, AHORA, iso(AHORA)), null);
+    assert.deepEqual(A.cuentaDeRespuesta(40, AHORA - 2 * S, AHORA, iso(AHORA - 4 * MIN)), { n: 40, dia: "2026-12-17", desfase: -4 * MIN });
+    assert.deepEqual(A.cuentaDeRespuesta(40, AHORA - 2 * S, AHORA, "x"), { n: 40, dia: "2026-12-17", desfase: 0 });
+    assert.equal(A.cuentaDeRespuesta(null, AHORA, AHORA, iso(AHORA)), null);
   });
 });
 
 describe("cuentaDeLectura: la cuenta que trae el estado o la conversación del negocio", () => {
   test("una lectura no dice la hora del servidor: el día sale de cuándo se pidió, con el desfase ya conocido", () => {
-    assert.deepEqual(A.cuentaDeLectura(12, 0, AHORA, null), { n: 12, tope: 0, dia: "2026-12-17", desfase: 0 });
-    assert.deepEqual(A.cuentaDeLectura(12, 0, AHORA, -4 * MIN), { n: 12, tope: 0, dia: "2026-12-17", desfase: -4 * MIN });
+    assert.deepEqual(A.cuentaDeLectura(12, AHORA, null), { n: 12, dia: "2026-12-17", desfase: 0 });
+    assert.deepEqual(A.cuentaDeLectura(12, AHORA, -4 * MIN), { n: 12, dia: "2026-12-17", desfase: -4 * MIN });
     /* A las 23:58 de aquí, con el servidor 3 min por delante, allí ya es el día siguiente */
     const casiMedianoche = Date.UTC(2026, 11, 17, 23, 58, 0);
-    assert.equal(A.cuentaDeLectura(5, 0, casiMedianoche, 3 * MIN).dia, "2026-12-18");
+    assert.equal(A.cuentaDeLectura(5, casiMedianoche, 3 * MIN).dia, "2026-12-18");
   });
 
   test("sin un número que se pueda enseñar, sin cuenta: se queda la que había", () => {
-    for (const valor of [null, undefined, "5", -1, 2.5, Number.NaN]) assert.equal(A.cuentaDeLectura(valor, 0, AHORA, null), null, String(valor));
+    for (const valor of [null, undefined, "5", -1, 2.5, Number.NaN]) assert.equal(A.cuentaDeLectura(valor, AHORA, null), null, String(valor));
   });
 
   test("0 es una cuenta: «No te quedan mensajes hoy»", () => {
-    assert.deepEqual(A.cuentaDeLectura(0, 0, AHORA, null), { n: 0, tope: 0, dia: "2026-12-17", desfase: 0 });
+    assert.deepEqual(A.cuentaDeLectura(0, AHORA, null), { n: 0, dia: "2026-12-17", desfase: 0 });
   });
 });
 
 describe("mismaCuenta: una relectura que dice lo mismo no cambia la cuenta", () => {
   test("igual en todo: la misma; cualquier diferencia: otra", () => {
-    const c = { n: 3, tope: 0, dia: "2026-12-17", desfase: 0 };
+    const c = { n: 3, dia: "2026-12-17", desfase: 0 };
     assert.equal(A.mismaCuenta(c, { ...c }), true);
     assert.equal(A.mismaCuenta(null, null), true);
-    for (const cambio of [{ n: 2 }, { tope: 80 }, { dia: "2026-12-18" }, { desfase: 1 }]) assert.equal(A.mismaCuenta(c, { ...c, ...cambio }), false, JSON.stringify(cambio));
+    for (const cambio of [{ n: 2 }, { dia: "2026-12-18" }, { desfase: 1 }]) assert.equal(A.mismaCuenta(c, { ...c, ...cambio }), false, JSON.stringify(cambio));
     assert.equal(A.mismaCuenta(c, null), false);
     assert.equal(A.mismaCuenta(null, c), false);
+  });
+});
+
+describe("restantesVigentes: la cuenta vale mientras en el servidor sea su día", () => {
+  test("del día, su número (también 0); otro día UTC en el servidor o sin cuenta, null", () => {
+    const c = { n: 7, dia: "2026-12-17", desfase: 0 };
+    assert.equal(A.restantesVigentes(c, AHORA), 7);
+    assert.equal(A.restantesVigentes({ ...c, n: 0 }, AHORA), 0);
+    assert.equal(A.restantesVigentes(c, Date.UTC(2026, 11, 18, 0, 0, 1)), null);
+    /* Ni una de un día que en el servidor aún no ha llegado */
+    assert.equal(A.restantesVigentes({ ...c, dia: "2026-12-18" }, AHORA), null);
+    /* A las 23:58 de aquí, con el servidor 3 min por delante, allí ya es otro día */
+    const casi = Date.UTC(2026, 11, 17, 23, 58, 0);
+    assert.equal(A.restantesVigentes({ ...c, desfase: 3 * MIN }, casi), null);
+    assert.equal(A.restantesVigentes(null, AHORA), null);
   });
 });
 
@@ -83,23 +98,15 @@ describe("esSinAcceso: el servidor dice que ya no se puede usar", () => {
   });
 });
 
-describe("textoRestantesHoy: «Te quedan N mensajes hoy», con los dos bloques de textos", () => {
-  test("el de siempre sigue con sus textos (asistente)", () => {
-    const t = traductor(es);
-    const n = (x) => new Intl.NumberFormat("es-ES").format(x);
-    assert.equal(A.textoRestantesHoy(53, t, n), "Te quedan 53 mensajes hoy");
-    assert.equal(A.textoRestantesHoy(1, t, n), "Te queda 1 mensaje hoy");
-    assert.equal(A.textoRestantesHoy(0, t, n), "No te quedan mensajes hoy");
-  });
-
-  test("el del negocio, con los suyos (asistenteNegocio), en es y en", () => {
+describe("textoRestantesHoy: «Te quedan N mensajes hoy», con los textos del negocio (asistenteNegocio)", () => {
+  test("en es y en", () => {
     const n = (x) => new Intl.NumberFormat("en-GB").format(x);
-    assert.equal(A.textoRestantesHoy(1500, traductor(es), (x) => new Intl.NumberFormat("es-ES").format(x), "asistenteNegocio"), "Te quedan 1500 mensajes hoy");
-    assert.equal(A.textoRestantesHoy(1, traductor(es), String, "asistenteNegocio"), "Te queda 1 mensaje hoy");
-    assert.equal(A.textoRestantesHoy(0, traductor(es), String, "asistenteNegocio"), "No te quedan mensajes hoy");
-    assert.equal(A.textoRestantesHoy(1500, traductor(en), n, "asistenteNegocio"), "You have 1,500 messages left today");
-    assert.equal(A.textoRestantesHoy(1, traductor(en), n, "asistenteNegocio"), "You have 1 message left today");
-    assert.equal(A.textoRestantesHoy(0, traductor(en), n, "asistenteNegocio"), "You have no messages left today");
+    assert.equal(A.textoRestantesHoy(1500, traductor(es), (x) => new Intl.NumberFormat("es-ES").format(x)), "Te quedan 1500 mensajes hoy");
+    assert.equal(A.textoRestantesHoy(1, traductor(es), String), "Te queda 1 mensaje hoy");
+    assert.equal(A.textoRestantesHoy(0, traductor(es), String), "No te quedan mensajes hoy");
+    assert.equal(A.textoRestantesHoy(1500, traductor(en), n), "You have 1,500 messages left today");
+    assert.equal(A.textoRestantesHoy(1, traductor(en), n), "You have 1 message left today");
+    assert.equal(A.textoRestantesHoy(0, traductor(en), n), "You have no messages left today");
   });
 });
 
