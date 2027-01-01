@@ -77,7 +77,14 @@ export function ReservaPopupProvider({ children }: { children: React.ReactNode }
       // Get service names for current language
       const services = await ServicesApi.findAll(locale).catch(() => []);
       const serviceNames = new Map(services.map((s: any) => [s.id, s.name]));
-      
+      /* Precio de la primera tarifa: suple el pago cuando GET /payments no
+         responde (plan Free), que si no dejaba el precio a 0 */
+      const preciosCatalogo = new Map<number, number>(
+        services
+          .filter((s: any) => s.prices?.length)
+          .map((s: any) => [s.id, Number(s.prices[0].amount)] as [number, number])
+      );
+
       const apiReserva = await AppointmentsApi.findOne(apiId);
       console.log('[ReservaPopup] API Response:', apiReserva);
       console.log('[ReservaPopup] User data:', apiReserva.user);
@@ -124,7 +131,7 @@ export function ReservaPopupProvider({ children }: { children: React.ReactNode }
         user: userWithPhone
       };
       
-      const mapped = mapAppointment(enhancedReserva, serviceNames);
+      const mapped = mapAppointment(enhancedReserva, serviceNames, preciosCatalogo);
       console.log('[ReservaPopup] Mapped reservation:', mapped);
       
       setReserva(mapped);

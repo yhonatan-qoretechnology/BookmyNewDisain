@@ -35,6 +35,10 @@ const remember = (lista: Reserva[]): Reserva[] => {
 
 /* Mapa id→nombre traducido de servicios (por idioma) */
 const serviceNamesCache = new Map<string, Map<number, string>>();
+/* Precio de la primera tarifa de cada servicio (la que cobra el asistente).
+   Se rellena junto con los nombres y suple el pago cuando GET /payments no
+   responde, que en el plan Free es siempre: sin esto el precio salía a 0. */
+const servicePrices = new Map<number, number>();
 
 /**
  * GET /appointments (lista, individual y /latest) nunca incluye la
@@ -61,6 +65,9 @@ async function getServiceNames(language: string): Promise<Map<number, string>> {
   if (hit) return hit;
   const list = await ServicesApi.findAll(language).catch(() => []);
   const map = new Map<number, string>((list || []).map((s) => [s.id, s.name]));
+  for (const s of list || []) {
+    if (s.prices?.length) servicePrices.set(s.id, Number(s.prices[0].amount));
+  }
   serviceNamesCache.set(language, map);
   return map;
 }
@@ -157,7 +164,7 @@ export const ReservasController = {
     const [names, payments] = await Promise.all([getServiceNames(language), getPaymentsByAppointment()]);
     if (session.sedeId) {
       const citas = await fetchCitasDeSede(Number(session.sedeId));
-      return remember(citas.map((a) => mapAppointment(withPayment(a, payments), names)));
+      return remember(citas.map((a) => mapAppointment(withPayment(a, payments), names, servicePrices)));
     }
     const sedesEmp = session.negocioId
       ? await SedesApi.findByEmpresa(Number(session.negocioId))
@@ -165,7 +172,7 @@ export const ReservasController = {
     const porSede = await Promise.all(
       sedesEmp.map((s) => fetchCitasDeSede(s.id).catch(() => []))
     );
-    return remember(porSede.flat().map((a) => mapAppointment(withPayment(a, payments), names)));
+    return remember(porSede.flat().map((a) => mapAppointment(withPayment(a, payments), names, servicePrices)));
   },
 
   /**
@@ -191,7 +198,7 @@ export const ReservasController = {
     const lista = porSede.flat().filter((a) => a && typeof a === "object");
     return remember(
       lista
-        .map((a) => mapAppointment(withPayment(a, payments), names))
+        .map((a) => mapAppointment(withPayment(a, payments), names, servicePrices))
         .sort((a, b) => (b.inicioISO || "").localeCompare(a.inicioISO || ""))
         .slice(0, n)
     );
@@ -215,7 +222,7 @@ export const ReservasController = {
     const items = session.profesionalId
       ? citas.filter((a) => String(a.profesionalId) === session.profesionalId)
       : citas;
-    return remember(items.map((a) => mapAppointment(withPayment(a, payments), names)));
+    return remember(items.map((a) => mapAppointment(withPayment(a, payments), names, servicePrices)));
   },
 
   /**

@@ -99,8 +99,14 @@ const diaMadrid = (iso: string): string => zonaYmd(new Date(iso));
  * `serviceNames` construido con `GET /services?language=`.
  * @param a Cita cruda del API.
  * @param serviceNames Mapa id→nombre traducido del servicio.
+ * @param preciosCatalogo Mapa id→precio de la primera tarifa del servicio,
+ *   para cuando la cita llega sin pago (GET /payments es solo de Pro).
  */
-export function mapAppointment(a: ApiAppointment, serviceNames?: Map<number, string>): Reserva {
+export function mapAppointment(
+  a: ApiAppointment,
+  serviceNames?: Map<number, string>,
+  preciosCatalogo?: Map<number, number>,
+): Reserva {
   const metodo: MetodoPago | undefined =
     a.Payment?.method === "CARD" ? "tarjeta"
     : a.Payment?.method === "CASH" ? "efectivo"
@@ -133,7 +139,13 @@ export function mapAppointment(a: ApiAppointment, serviceNames?: Map<number, str
       (a.extensiones || [])
         .filter((e) => e.estado !== "CANCELLED")
         .reduce((total, e) => total + e.duracion, 0) || undefined,
-    precio: a.Payment?.totalAmount ?? 0,
+    /* Sin el pago (en Free GET /payments no responde), el de la primera
+       tarifa del servicio, que es la que cobra el asistente al reservar.
+       Las extensiones no: se cobran en proporción a sus minutos. */
+    precio:
+      a.Payment?.totalAmount ??
+      (a.extensionDeId == null ? preciosCatalogo?.get(a.serviceId) : undefined) ??
+      0,
     estado: APPT_ESTADO_MAP[a.estado] ?? "pendiente",
     sedeId: String(a.sedeId),
     empleadoId: String(a.profesionalId),
