@@ -145,12 +145,14 @@ export default function NuevaReservaPage() {
      en cuanto se busca otra cosa, pero sigue a la vista si ya se eligió
      para la reserva (si no, al borrar el buscador desaparecía la tarjeta
      del cliente seleccionado). */
-  const [externo, setExterno] = useState<{ termino: string; cliente: ClienteOpcion | null } | null>(null);
+  const [externo, setExterno] = useState<{ termino: string; cliente: ClienteOpcion | null; creado?: boolean } | null>(null);
   /* Alta de un cliente que no existe, sin salir del asistente */
   const [creandoCliente, setCreandoCliente] = useState(false);
   const onClienteCreado = (c: ClienteOpcion) => {
-    /* Se muestra en el grid (como uno traído de fuera) y queda elegido */
-    setExterno({ termino: query.trim(), cliente: c });
+    /* Se muestra en el grid (como uno traído de fuera) y queda elegido.
+       `creado` evita el aviso «lo hemos traído por su correo o su
+       teléfono», que es para los que se buscan fuera, no para uno nuevo. */
+    setExterno({ termino: query.trim(), cliente: c, creado: true });
     booking.setCliente(c);
   };
   const [buscandoFuera, setBuscandoFuera] = useState(false);
@@ -461,7 +463,7 @@ export default function NuevaReservaPage() {
             </>
           ) : (
             <>
-              {clienteDeFuera && (
+              {clienteDeFuera && !externo?.creado && (
                 <div className={styles.contextBar}>{t("booking.clientOutsideFound")}</div>
               )}
               <ClienteGrid clientes={clientesVisibles} selectedId={draft.cliente?.id} onSelect={booking.setCliente} />
